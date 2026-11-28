@@ -9,7 +9,7 @@ than copied as incompatible C++.
 
 1. **Original pixel-stage art restored**: the three `pixelUI/noteskins` sheets are back to their original 68x85 dimensions; the 40x25 downscaled replacements are removed.
 2. **Regular-stage note atlas**: normal mobile stages keep the original 5470x238 Sparrow atlas at full source resolution. `NOTE_TEXTURE_QUALITY` stays at `1.0`; note textures and Sparrow XML coordinates are not downsampled or rewritten.
-3. **Display-size compensation**: the regular notes retain their intended on-screen size after atlas resampling. Pixel stages retain their original 17x17 source cells and scaling.
+3. **Display-size preservation**: regular notes retain their intended on-screen size while using the untouched full-resolution atlas. Pixel stages retain their original 17x17 source cells and scaling.
 4. **No note/frame reduction**: chart notes, sustain segments, receptor frames, and gameplay animation frames remain intact.
 
 ## Runtime optimizations already present on the mobile branch
@@ -170,14 +170,18 @@ note atlas resolution, receptor frames, or note animation-frame count. Some
 controls intentionally trade optional effects or overlays for less work; the
 descriptions in the menu explain the individual trade-offs.
 
-## Five new gameplay optimization controls
+## Nine active gameplay optimization controls
 
-The Optimization menu exposes five switches for the note hot paths:
+The Optimization menu exposes nine active switches for note hot paths:
 
 - **Fast Mobile Note Updates**: uses compact active-note arrays rather than Flixel's generic group update traversal on mobile. Disabling it restores the normal group update path; it does not remove notes or alter timing.
 - **Adaptive Note Sorting**: keeps the 1/4/8-frame large-chart sort cadence. Disabling it forces a sort interval of one frame.
 - **Cache Sustain Scale**: reuses sustain scale calculations until an input changes.
 - **Cache Sustain Clipping**: skips repeated frame clipping while the frame and clip rectangle are unchanged.
 - **Cache Note Hit Windows**: reuses early/late hit-window products while timing preferences remain unchanged.
+- **Cache Note Distance**: reuses the note travel multiplier until song speed or that note's speed multiplier changes.
+- **Cache Note Transforms**: avoids writing unchanged note coordinates while preserving motion whenever the target position changes.
+- **Cache Sustain Hitbox**: skips rebuilding unchanged sustain hitboxes.
+- **Batched Botplay Skips**: uses the callback-safe batch path only for supported ordinary overdue notes; special-note and Lua paths keep their compatibility behavior.
 
-All five are enabled by default on mobile. The regular note atlas remains full resolution (NOTE_TEXTURE_QUALITY = 1.0), and Smooth Note Textures remains enabled by default for regular, non-pixel-art notes and receptors. These controls do not remove chart notes, sustain pieces, or animation frames.
+These nine switches default to enabled on mobile. The experimental indexed render-loop setting is intentionally disabled: note groups keep Flixel's native draw path until the custom path passes device-side visibility and camera-routing tests. The regular note atlas remains full resolution (NOTE_TEXTURE_QUALITY = 1.0), and Smooth Note Textures remains enabled by default for regular, non-pixel-art notes and receptors. These controls do not remove chart notes, sustain pieces, or animation frames.
