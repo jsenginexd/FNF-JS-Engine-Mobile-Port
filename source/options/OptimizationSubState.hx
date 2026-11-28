@@ -129,9 +129,9 @@ class OptimizationSubState extends BaseOptionsMenu
       'batchBotplaySkips', 'bool', #if mobile true #else false #end);
     addOption(option);
 
-    final option:Option = new Option('Fast Mobile Note Render Loop',
-      'Uses a compact indexed draw loop for note groups while preserving Flixel camera routing, draw order, full-size textures and note visibility.',
-      'fastMobileNoteRenderLoop', 'bool', #if mobile true #else false #end);
+    final option:Option = new Option('Experimental Mobile Note Render Loop',
+      'Reserved for a future indexed renderer. The current build deliberately uses Flixel native draw() to protect note visibility and camera routing; this switch has no active rendering effect yet.',
+      'fastMobileNoteRenderLoop', 'bool', false);
     addOption(option);
 
     // 35 additional quick-access performance controls. These reuse existing
