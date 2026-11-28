@@ -6173,7 +6173,7 @@ class PlayState extends MusicBeatState
 			if (!ClientPrefs.cacheSpawnWindowMath)
 		{
 			spawnWindowCacheValid = false;
-			NOTE_SPAWN_TIME = ClientPrefs.dynamicSpawnTime ? (2000 / songSpeed) : 2000 * ClientPrefs.noteSpawnTime;
+			NOTE_SPAWN_TIME = ClientPrefs.dynamicSpawnTime ? (1600 / songSpeed) : 1600 * ClientPrefs.noteSpawnTime;
 		}
 		else
 		{
@@ -6184,7 +6184,7 @@ class PlayState extends MusicBeatState
 				spawnWindowCacheSongSpeed = songSpeed;
 				spawnWindowCacheDynamic = ClientPrefs.dynamicSpawnTime;
 				spawnWindowCacheMultiplier = ClientPrefs.noteSpawnTime;
-				spawnWindowCacheValue = ClientPrefs.dynamicSpawnTime ? (2000 / songSpeed) : 2000 * ClientPrefs.noteSpawnTime;
+				spawnWindowCacheValue = ClientPrefs.dynamicSpawnTime ? (1600 / songSpeed) : 1600 * ClientPrefs.noteSpawnTime;
 				spawnWindowCacheValid = true;
 			}
 			NOTE_SPAWN_TIME = spawnWindowCacheValue;
