@@ -62,6 +62,29 @@ class Conductor
 	private static var bpmTimeIndex:Int = -1;
 	private static var bpmStepIndex:Int = -1;
 
+	// Exact-input caches for repeated timing queries made by several systems per frame.
+	private static var bpmTimeCacheQuery:Float = Math.NaN;
+	private static var bpmTimeCacheMap:Array<BPMChangeEvent> = null;
+	private static var bpmTimeCacheResult:BPMChangeEvent = null;
+	private static var bpmStepCacheQuery:Float = Math.NaN;
+	private static var bpmStepCacheMap:Array<BPMChangeEvent> = null;
+	private static var bpmStepCacheResult:BPMChangeEvent = null;
+	private static var stepCacheQuery:Float = Math.NaN;
+	private static var stepCacheMap:Array<BPMChangeEvent> = null;
+	private static var stepCacheCrochet:Float = Math.NaN;
+	private static var stepCacheResult:Float = 0;
+	private static var roundedStepCacheQuery:Float = Math.NaN;
+	private static var roundedStepCacheMap:Array<BPMChangeEvent> = null;
+	private static var roundedStepCacheCrochet:Float = Math.NaN;
+	private static var roundedStepCacheResult:Float = 0;
+
+	private static function invalidateQueryCaches():Void
+	{
+		bpmTimeCacheQuery = bpmStepCacheQuery = stepCacheQuery = roundedStepCacheQuery = Math.NaN;
+		bpmTimeCacheMap = bpmStepCacheMap = stepCacheMap = roundedStepCacheMap = null;
+		bpmTimeCacheResult = bpmStepCacheResult = null;
+	}
+
 	public function new()
 	{
 	}
@@ -93,13 +116,26 @@ class Conductor
 
 	public static function getBPMFromSeconds(time:Float):BPMChangeEvent
 	{
+		if (ClientPrefs.cacheBpmTimeQueries && bpmTimeCacheMap == bpmChangeMap &&
+			bpmTimeCacheQuery == time && bpmTimeCacheResult != null)
+			return bpmTimeCacheResult;
+
 		final length:Int = bpmChangeMap.length;
 		var index:Int = bpmTimeIndex;
 
 		// Before the first BPM change, the base event remains active. Avoid
 		// repeating a binary search on every frame of the opening section.
 		if (index < 0 && length > 0 && bpmChangeMap[0].songTime > time)
-			return getBaseBPMEvent();
+		{
+			final result:BPMChangeEvent = getBaseBPMEvent();
+			if (ClientPrefs.cacheBpmTimeQueries)
+			{
+				bpmTimeCacheQuery = time;
+				bpmTimeCacheMap = bpmChangeMap;
+				bpmTimeCacheResult = result;
+			}
+			return result;
+		}
 
 		// Song playback normally moves forward. Reuse the active segment and
 		// advance only across BPM changes crossed since the previous lookup.
@@ -111,7 +147,14 @@ class Conductor
 				if (index == length - 1 || bpmChangeMap[index + 1].songTime > time)
 				{
 					bpmTimeIndex = index;
-					return bpmChangeMap[index];
+					final result:BPMChangeEvent = bpmChangeMap[index];
+					if (ClientPrefs.cacheBpmTimeQueries)
+					{
+						bpmTimeCacheQuery = time;
+						bpmTimeCacheMap = bpmChangeMap;
+						bpmTimeCacheResult = result;
+					}
+					return result;
 				}
 			}
 		}
@@ -131,16 +174,36 @@ class Conductor
 			else high = mid - 1;
 		}
 		bpmTimeIndex = found;
-		return found >= 0 ? bpmChangeMap[found] : getBaseBPMEvent();
+		final result:BPMChangeEvent = found >= 0 ? bpmChangeMap[found] : getBaseBPMEvent();
+		if (ClientPrefs.cacheBpmTimeQueries)
+		{
+			bpmTimeCacheQuery = time;
+			bpmTimeCacheMap = bpmChangeMap;
+			bpmTimeCacheResult = result;
+		}
+		return result;
 	}
 
 	public static function getBPMFromStep(step:Float):BPMChangeEvent
 	{
+		if (ClientPrefs.cacheBpmStepQueries && bpmStepCacheMap == bpmChangeMap &&
+			bpmStepCacheQuery == step && bpmStepCacheResult != null)
+			return bpmStepCacheResult;
+
 		final length:Int = bpmChangeMap.length;
 		var index:Int = bpmStepIndex;
 
 		if (index < 0 && length > 0 && bpmChangeMap[0].stepTime > step)
-			return getBaseBPMEvent();
+		{
+			final result:BPMChangeEvent = getBaseBPMEvent();
+			if (ClientPrefs.cacheBpmStepQueries)
+			{
+				bpmStepCacheQuery = step;
+				bpmStepCacheMap = bpmChangeMap;
+				bpmStepCacheResult = result;
+			}
+			return result;
+		}
 
 		if (index >= 0 && index < length)
 		{
@@ -150,7 +213,14 @@ class Conductor
 				if (index == length - 1 || bpmChangeMap[index + 1].stepTime > step)
 				{
 					bpmStepIndex = index;
-					return bpmChangeMap[index];
+					final result:BPMChangeEvent = bpmChangeMap[index];
+					if (ClientPrefs.cacheBpmStepQueries)
+					{
+						bpmStepCacheQuery = step;
+						bpmStepCacheMap = bpmChangeMap;
+						bpmStepCacheResult = result;
+					}
+					return result;
 				}
 			}
 		}
@@ -169,7 +239,14 @@ class Conductor
 			else high = mid - 1;
 		}
 		bpmStepIndex = found;
-		return found >= 0 ? bpmChangeMap[found] : getBaseBPMEvent();
+		final result:BPMChangeEvent = found >= 0 ? bpmChangeMap[found] : getBaseBPMEvent();
+		if (ClientPrefs.cacheBpmStepQueries)
+		{
+			bpmStepCacheQuery = step;
+			bpmStepCacheMap = bpmChangeMap;
+			bpmStepCacheResult = result;
+		}
+		return result;
 	}
 
 	public static function beatToSeconds(beat:Float): Float{
@@ -178,14 +255,40 @@ class Conductor
 		return lastChange.songTime + ((step - lastChange.stepTime) / (lastChange.bpm / 60)/4) * 1000; // TODO: make less shit and take BPM into account PROPERLY
 	}
 
-	public static function getStep(time:Float){
-		var lastChange = getBPMFromSeconds(time);
-		return lastChange.stepTime + (time - lastChange.songTime) / lastChange.stepCrochet;
+	public static function getStep(time:Float):Float
+	{
+		if (ClientPrefs.cacheStepConversions && stepCacheMap == bpmChangeMap &&
+			stepCacheCrochet == stepCrochet && stepCacheQuery == time)
+			return stepCacheResult;
+
+		final lastChange:BPMChangeEvent = getBPMFromSeconds(time);
+		final result:Float = lastChange.stepTime + (time - lastChange.songTime) / lastChange.stepCrochet;
+		if (ClientPrefs.cacheStepConversions)
+		{
+			stepCacheQuery = time;
+			stepCacheMap = bpmChangeMap;
+			stepCacheCrochet = stepCrochet;
+			stepCacheResult = result;
+		}
+		return result;
 	}
 
-	public static function getStepRounded(time:Float){
-		var lastChange = getBPMFromSeconds(time);
-		return lastChange.stepTime + Math.floor(time - lastChange.songTime) / lastChange.stepCrochet;
+	public static function getStepRounded(time:Float):Float
+	{
+		if (ClientPrefs.cacheRoundedStepConversions && roundedStepCacheMap == bpmChangeMap &&
+			roundedStepCacheCrochet == stepCrochet && roundedStepCacheQuery == time)
+			return roundedStepCacheResult;
+
+		final lastChange:BPMChangeEvent = getBPMFromSeconds(time);
+		final result:Float = lastChange.stepTime + Math.floor(time - lastChange.songTime) / lastChange.stepCrochet;
+		if (ClientPrefs.cacheRoundedStepConversions)
+		{
+			roundedStepCacheQuery = time;
+			roundedStepCacheMap = bpmChangeMap;
+			roundedStepCacheCrochet = stepCrochet;
+			roundedStepCacheResult = result;
+		}
+		return result;
 	}
 
 	public static function getBeat(time:Float){
@@ -200,6 +303,7 @@ class Conductor
 	{
 		bpmChangeMap = [];
 		bpmTimeIndex = bpmStepIndex = -1;
+		invalidateQueryCaches();
 		baseBPMEvent.bpm = bpm;
 		baseBPMEvent.stepCrochet = stepCrochet;
 
@@ -242,6 +346,7 @@ class Conductor
 	public static function changeBPM(newBpm:Float)
 	{
 		bpm = newBpm;
+		invalidateQueryCaches();
 
 		crochet = calculateCrochet(bpm);
 		stepCrochet = crochet / 4;
