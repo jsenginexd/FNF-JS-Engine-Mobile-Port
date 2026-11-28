@@ -213,8 +213,8 @@ specifically for new runtime code paths. Each has its own persisted
     reuses it for both camera layers.
 19. **Skip Unchanged Score Text Writes**: avoids assigning the score text when
     the generated line is identical.
-20. **Cache Motion Blur Uniform Writes**: avoids uploading unchanged motion
-    direction and radius uniforms.
+20. **Cache Motion Blur Uniform Writes**: avoids rewriting unchanged motion
+    direction and radius uniform values on the CPU.
 
 All 20 default to enabled on mobile and disabled on non-mobile builds. They do
 not reduce the chart note count, NPS capacity, sustain segments, source texture
