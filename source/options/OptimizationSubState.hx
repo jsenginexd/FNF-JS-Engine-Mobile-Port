@@ -134,6 +134,69 @@ class OptimizationSubState extends BaseOptionsMenu
       'fastMobileNoteRenderLoop', 'bool', false);
     addOption(option);
 
+
+    // 20 original engine controls. Each is wired to its own runtime hot path.
+    addOption(new Option('Cache BPM Time Queries',
+      'Memoizes repeated BPM segment lookups for identical song times. Invalidated when the BPM map is rebuilt.',
+      'cacheBpmTimeQueries', 'bool', #if mobile true #else false #end));
+    addOption(new Option('Cache BPM Step Queries',
+      'Memoizes repeated BPM segment lookups for identical step positions.',
+      'cacheBpmStepQueries', 'bool', #if mobile true #else false #end));
+    addOption(new Option('Cache Step Conversions',
+      'Reuses getStep() results when the same timestamp is queried repeatedly.',
+      'cacheStepConversions', 'bool', #if mobile true #else false #end));
+    addOption(new Option('Cache Rounded Step Conversions',
+      'Reuses getStepRounded() results for repeated timestamps without changing rounding.',
+      'cacheRoundedStepConversions', 'bool', #if mobile true #else false #end));
+    addOption(new Option('Indexed Quant BPM Lookup',
+      'Uses the Conductor's moving BPM cursor instead of rescanning every BPM change for note quant colors.',
+      'indexedQuantBpmLookup', 'bool', #if mobile true #else false #end));
+    addOption(new Option('Cache Quant Color Buckets',
+      'Reuses the computed quant bucket for notes sharing the exact same timestamp and BPM map.',
+      'cacheQuantColorBuckets', 'bool', #if mobile true #else false #end));
+    addOption(new Option('Cache Rainbow Note Colors',
+      'Reuses a note's rainbow hue and dark color until its timing or rainbow period changes.',
+      'cacheRainbowNoteColors', 'bool', #if mobile true #else false #end));
+    addOption(new Option('Skip Unchanged Note RGB Writes',
+      'Avoids writing identical RGB values to note shader uniforms.',
+      'skipUnchangedNoteRgbWrites', 'bool', #if mobile true #else false #end));
+    addOption(new Option('Skip Static Receptor Updates',
+      'Skips the animation update traversal for one-frame static receptors with no pending reset.',
+      'skipStaticReceptorUpdates', 'bool', #if mobile true #else false #end));
+    addOption(new Option('Skip Duplicate Receptor Plays',
+      'Avoids restarting a receptor animation that is already playing, unless a forced restart is requested.',
+      'skipDuplicateReceptorPlays', 'bool', #if mobile true #else false #end));
+    addOption(new Option('Cache Receptor Alignment',
+      'Avoids recalculating receptor offsets/origin while its animation frame is unchanged.',
+      'cacheReceptorAlignment', 'bool', #if mobile true #else false #end));
+    addOption(new Option('Cache Spawn Window Math',
+      'Recalculates the note spawn window only when song speed or spawn preferences change.',
+      'cacheSpawnWindowMath', 'bool', #if mobile true #else false #end));
+    addOption(new Option('Cache NPS Window Math',
+      'Reuses the NPS time-window multiplication until its speed multiplier changes.',
+      'cacheNpsWindowMath', 'bool', #if mobile true #else false #end));
+    addOption(new Option('Cache Bot Energy HUD',
+      'Skips rebuilding unchanged Bot Energy HUD values; automatically bypassed when Lua scripts are loaded.',
+      'cacheBotEnergyHud', 'bool', #if mobile true #else false #end));
+    addOption(new Option('Skip Unchanged Icon Frame Writes',
+      'Does not assign the health icon frame when it is already on the correct frame.',
+      'skipUnchangedIconFrameWrites', 'bool', #if mobile true #else false #end));
+    addOption(new Option('Skip Unchanged Icon Hitbox Updates',
+      'Avoids receptor-style health icon hitbox refreshes when the icon scale is unchanged.',
+      'skipUnchangedIconHitboxUpdates', 'bool', #if mobile true #else false #end));
+    addOption(new Option('Skip Unchanged Icon Position Writes',
+      'Avoids dirtying icon position properties when the target coordinates have not changed.',
+      'skipUnchangedIconPositionWrites', 'bool', #if mobile true #else false #end));
+    addOption(new Option('Cache Camera Damping Factor',
+      'Calculates the camera damping factor once per frame and reuses it for both camera layers.',
+      'cacheCameraDampingFactor', 'bool', #if mobile true #else false #end));
+    addOption(new Option('Skip Unchanged Score Text Writes',
+      'Avoids setting the score text bitmap when the final text is identical.',
+      'skipUnchangedScoreTextWrites', 'bool', #if mobile true #else false #end));
+    addOption(new Option('Cache Motion Blur Uniform Writes',
+      'Avoids uploading motion-blur direction/strength uniforms when their values have not changed.',
+      'cacheMotionBlurUniformWrites', 'bool', #if mobile true #else false #end));
+
     // 35 additional quick-access performance controls. These reuse existing
     // ClientPrefs fields and their established runtime handlers; they do not
     // create duplicate state or alter chart notes, note frames, or note textures.
