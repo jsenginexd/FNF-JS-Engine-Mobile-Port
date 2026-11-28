@@ -66,9 +66,13 @@ class Conductor
 	private static var bpmTimeCacheQuery:Float = Math.NaN;
 	private static var bpmTimeCacheMap:Array<BPMChangeEvent> = null;
 	private static var bpmTimeCacheResult:BPMChangeEvent = null;
+	private static var bpmTimeCacheBaseBpm:Float = Math.NaN;
+	private static var bpmTimeCacheBaseCrochet:Float = Math.NaN;
 	private static var bpmStepCacheQuery:Float = Math.NaN;
 	private static var bpmStepCacheMap:Array<BPMChangeEvent> = null;
 	private static var bpmStepCacheResult:BPMChangeEvent = null;
+	private static var bpmStepCacheBaseBpm:Float = Math.NaN;
+	private static var bpmStepCacheBaseCrochet:Float = Math.NaN;
 	private static var stepCacheQuery:Float = Math.NaN;
 	private static var stepCacheMap:Array<BPMChangeEvent> = null;
 	private static var stepCacheCrochet:Float = Math.NaN;
@@ -83,6 +87,7 @@ class Conductor
 		bpmTimeCacheQuery = bpmStepCacheQuery = stepCacheQuery = roundedStepCacheQuery = Math.NaN;
 		bpmTimeCacheMap = bpmStepCacheMap = stepCacheMap = roundedStepCacheMap = null;
 		bpmTimeCacheResult = bpmStepCacheResult = null;
+		bpmTimeCacheBaseBpm = bpmStepCacheBaseBpm = bpmTimeCacheBaseCrochet = bpmStepCacheBaseCrochet = Math.NaN;
 	}
 
 	public function new()
@@ -117,7 +122,8 @@ class Conductor
 	public static function getBPMFromSeconds(time:Float):BPMChangeEvent
 	{
 		if (ClientPrefs.cacheBpmTimeQueries && bpmTimeCacheMap == bpmChangeMap &&
-			bpmTimeCacheQuery == time && bpmTimeCacheResult != null)
+			bpmTimeCacheQuery == time && bpmTimeCacheResult != null &&
+			bpmTimeCacheBaseBpm == bpm && bpmTimeCacheBaseCrochet == stepCrochet)
 			return bpmTimeCacheResult;
 
 		final length:Int = bpmChangeMap.length;
@@ -133,6 +139,8 @@ class Conductor
 				bpmTimeCacheQuery = time;
 				bpmTimeCacheMap = bpmChangeMap;
 				bpmTimeCacheResult = result;
+				bpmTimeCacheBaseBpm = bpm;
+				bpmTimeCacheBaseCrochet = stepCrochet;
 			}
 			return result;
 		}
@@ -153,6 +161,8 @@ class Conductor
 						bpmTimeCacheQuery = time;
 						bpmTimeCacheMap = bpmChangeMap;
 						bpmTimeCacheResult = result;
+						bpmTimeCacheBaseBpm = bpm;
+						bpmTimeCacheBaseCrochet = stepCrochet;
 					}
 					return result;
 				}
@@ -180,6 +190,8 @@ class Conductor
 			bpmTimeCacheQuery = time;
 			bpmTimeCacheMap = bpmChangeMap;
 			bpmTimeCacheResult = result;
+			bpmTimeCacheBaseBpm = bpm;
+			bpmTimeCacheBaseCrochet = stepCrochet;
 		}
 		return result;
 	}
@@ -187,7 +199,8 @@ class Conductor
 	public static function getBPMFromStep(step:Float):BPMChangeEvent
 	{
 		if (ClientPrefs.cacheBpmStepQueries && bpmStepCacheMap == bpmChangeMap &&
-			bpmStepCacheQuery == step && bpmStepCacheResult != null)
+			bpmStepCacheQuery == step && bpmStepCacheResult != null &&
+			bpmStepCacheBaseBpm == bpm && bpmStepCacheBaseCrochet == stepCrochet)
 			return bpmStepCacheResult;
 
 		final length:Int = bpmChangeMap.length;
@@ -201,6 +214,8 @@ class Conductor
 				bpmStepCacheQuery = step;
 				bpmStepCacheMap = bpmChangeMap;
 				bpmStepCacheResult = result;
+				bpmStepCacheBaseBpm = bpm;
+				bpmStepCacheBaseCrochet = stepCrochet;
 			}
 			return result;
 		}
@@ -219,6 +234,8 @@ class Conductor
 						bpmStepCacheQuery = step;
 						bpmStepCacheMap = bpmChangeMap;
 						bpmStepCacheResult = result;
+						bpmStepCacheBaseBpm = bpm;
+						bpmStepCacheBaseCrochet = stepCrochet;
 					}
 					return result;
 				}
@@ -245,6 +262,8 @@ class Conductor
 			bpmStepCacheQuery = step;
 			bpmStepCacheMap = bpmChangeMap;
 			bpmStepCacheResult = result;
+			bpmStepCacheBaseBpm = bpm;
+			bpmStepCacheBaseCrochet = stepCrochet;
 		}
 		return result;
 	}
