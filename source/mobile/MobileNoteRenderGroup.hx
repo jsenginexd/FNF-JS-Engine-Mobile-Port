@@ -6,9 +6,8 @@ import flixel.group.FlxGroup.FlxTypedGroup;
 /**
  * Mobile-only note group with a compact indexed draw traversal.
  *
- * The loop preserves FlxTypedGroup's camera routing, member order and
- * exists/visible checks. Each note still runs its normal FlxSprite.draw()
- * path, including per-camera bounds checks, shaders and texture filtering.
+ * Keep Flixel's per-sprite draw path so camera bounds, shaders, texture
+ * filtering, blend modes and custom note effects remain compatible.
  */
 class MobileNoteRenderGroup extends FlxTypedGroup<Note>
 {
@@ -20,22 +19,46 @@ class MobileNoteRenderGroup extends FlxTypedGroup<Note>
 			return;
 		}
 
-		final previousCameras:Array<FlxCamera> = @:privateAccess FlxCamera._defaultCameras;
-		final groupCameras:Array<FlxCamera> = cameras;
-		if (groupCameras != null)
-			@:privateAccess FlxCamera._defaultCameras = groupCameras;
-
+		// Snapshot the backing array and its length once. The indexed loop avoids
+		// iterator/closure overhead in the hot path and preserves member order.
 		final drawMembers:Array<Note> = members;
 		final drawCount:Int = drawMembers.length;
-		var index:Int = 0;
-		while (index < drawCount)
+		if (drawCount == 0) return;
+
+		final groupCameras:Array<FlxCamera> = cameras;
+		// Most note groups use the global default cameras. Avoid touching
+		// FlxCamera's shared camera state in that common case.
+		if (groupCameras == null)
 		{
-			final note:Note = drawMembers[index];
-			if (note != null && note.exists && note.visible)
-				note.draw();
-			index++;
+			var index:Int = 0;
+			while (index < drawCount)
+			{
+				final note:Note = drawMembers[index];
+				if (note != null && note.exists && note.visible)
+					note.draw();
+				index++;
+			}
+			return;
 		}
 
-		@:privateAccess FlxCamera._defaultCameras = previousCameras;
+		final previousCameras:Array<FlxCamera> = @:privateAccess FlxCamera._defaultCameras;
+		@:privateAccess FlxCamera._defaultCameras = groupCameras;
+		try
+		{
+			var index:Int = 0;
+			while (index < drawCount)
+			{
+				final note:Note = drawMembers[index];
+				if (note != null && note.exists && note.visible)
+					note.draw();
+				index++;
+			}
+		}
+		finally
+		{
+			// A custom note draw can throw. Never leak this group's cameras into
+			// the rest of the game's render pass.
+			@:privateAccess FlxCamera._defaultCameras = previousCameras;
+		}
 	}
 }
