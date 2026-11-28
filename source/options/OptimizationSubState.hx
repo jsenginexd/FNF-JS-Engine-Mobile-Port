@@ -149,13 +149,13 @@ class OptimizationSubState extends BaseOptionsMenu
       'Reuses getStepRounded() results for repeated timestamps without changing rounding.',
       'cacheRoundedStepConversions', 'bool', #if mobile true #else false #end));
     addOption(new Option('Indexed Quant BPM Lookup',
-      'Uses the Conductor's moving BPM cursor instead of rescanning every BPM change for note quant colors.',
+      "Uses the Conductor's moving BPM cursor instead of rescanning every BPM change for note quant colors.",
       'indexedQuantBpmLookup', 'bool', #if mobile true #else false #end));
     addOption(new Option('Cache Quant Color Buckets',
       'Reuses the computed quant bucket for notes sharing the exact same timestamp and BPM map.',
       'cacheQuantColorBuckets', 'bool', #if mobile true #else false #end));
     addOption(new Option('Cache Rainbow Note Colors',
-      'Reuses a note's rainbow hue and dark color until its timing or rainbow period changes.',
+      "Reuses a note's rainbow hue and dark color until its timing or rainbow period changes.",
       'cacheRainbowNoteColors', 'bool', #if mobile true #else false #end));
     addOption(new Option('Skip Unchanged Note RGB Writes',
       'Avoids writing identical RGB values to note shader uniforms.',
