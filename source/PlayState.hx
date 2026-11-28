@@ -6173,7 +6173,7 @@ class PlayState extends MusicBeatState
 			if (!ClientPrefs.cacheSpawnWindowMath)
 		{
 			spawnWindowCacheValid = false;
-			NOTE_SPAWN_TIME = ClientPrefs.dynamicSpawnTime ? (1600 / songSpeed) : 1600 * ClientPrefs.noteSpawnTime;
+			NOTE_SPAWN_TIME = ClientPrefs.dynamicSpawnTime ? (2000 / songSpeed) : 2000 * ClientPrefs.noteSpawnTime;
 		}
 		else
 		{
@@ -6184,7 +6184,7 @@ class PlayState extends MusicBeatState
 				spawnWindowCacheSongSpeed = songSpeed;
 				spawnWindowCacheDynamic = ClientPrefs.dynamicSpawnTime;
 				spawnWindowCacheMultiplier = ClientPrefs.noteSpawnTime;
-				spawnWindowCacheValue = ClientPrefs.dynamicSpawnTime ? (1600 / songSpeed) : 1600 * ClientPrefs.noteSpawnTime;
+				spawnWindowCacheValue = ClientPrefs.dynamicSpawnTime ? (2000 / songSpeed) : 2000 * ClientPrefs.noteSpawnTime;
 				spawnWindowCacheValid = true;
 			}
 			NOTE_SPAWN_TIME = spawnWindowCacheValue;
@@ -6362,8 +6362,24 @@ class PlayState extends MusicBeatState
 			{
 				final strum:StrumNote = (daNote.mustPress ? playerStrums : opponentStrums).members[daNote.noteData];
 				daNote.followStrum(strum, songSpeed);
-				if (daNote.isSustainNote && strum != null && strum.sustainReduce)
-					daNote.clipToStrumNote(strum);
+				if (daNote.isSustainNote)
+				{
+					// Always clip completed/active sustain bodies at the receptor.
+					// clipToStrumNote keeps unhit, hittable player sustains untouched.
+					if (strum != null) daNote.clipToStrumNote(strum);
+				}
+				else if (strum != null && daNote.visible && (daNote.wasGoodHit || daNote.tooLate))
+				{
+					// Hide tap arrows once their center has crossed the receptor.
+					// Keep the Note alive until the normal timing cleanup so scoring,
+					// miss handling and chart timing remain unchanged.
+					final receptorCenterY:Float = strum.y + daNote.offsetY + Note.swagWidth / 2;
+					final noteCenterY:Float = daNote.y + daNote.height * 0.5;
+					final passedReceptor:Bool = strum.downScroll
+						? noteCenterY > receptorCenterY
+						: noteCenterY < receptorCenterY;
+					if (passedReceptor) daNote.visible = false;
+				}
 			}
 
 			if (Conductor.songPosition > noteKillOffset + daNote.strumTime)
