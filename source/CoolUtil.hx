@@ -301,6 +301,11 @@ class CoolUtil
 	];
 
 	static var foundQuant:Int = 0;
+	private static var quantCacheValid:Bool = false;
+	private static var quantCacheTime:Float = Math.NaN;
+	private static var quantCacheMap:Array<BPMChangeEvent> = null;
+	private static var quantCacheBaseBpm:Float = 0;
+	private static var quantCacheBucket:Int = 0;
 	static var theCurBPM:Float = 0;
 	static var stepCrochet:Float = 0;
 	static var latestBpmChangeIndex = 0;
@@ -310,43 +315,82 @@ class CoolUtil
 	{
 		if (ClientPrefs.noteColorStyle == 'Quant-Based' && (ClientPrefs.showNotes && ClientPrefs.enableColorShader))
 		{
-			theCurBPM = Conductor.bpm;
-			stepCrochet = (60 / theCurBPM) * 1000;
-			latestBpmChangeIndex = -1;
-			latestBpmChange = null;
+			final originalTime:Float = timeToCheck;
+			final bpmMap:Array<BPMChangeEvent> = Conductor.bpmChangeMap;
+			final baseBpm:Float = Conductor.bpm;
+			final hasCachedBucket:Bool = ClientPrefs.cacheQuantColorBuckets && quantCacheValid &&
+				quantCacheTime == originalTime && quantCacheMap == bpmMap && quantCacheBaseBpm == baseBpm;
 
-			for (i in 0...Conductor.bpmChangeMap.length)
+			if (hasCachedBucket)
 			{
-				var bpmchange = Conductor.bpmChangeMap[i];
-				if (timeToCheck >= bpmchange.songTime)
-				{
-					latestBpmChangeIndex = i; // Update index of latest change
-					latestBpmChange = bpmchange;
-				}
+				foundQuant = quantCacheBucket;
 			}
-			if (latestBpmChangeIndex >= 0)
+			else
 			{
-				theCurBPM = latestBpmChange.bpm;
-				timeToCheck -= latestBpmChange.songTime;
+				theCurBPM = baseBpm;
 				stepCrochet = (60 / theCurBPM) * 1000;
-			}
+				latestBpmChangeIndex = -1;
+				latestBpmChange = null;
 
-			var beat = Math.round((timeToCheck / stepCrochet) * 1536); // really stupid but allows the game to register every single quant
-			for (i in 0...beats.length)
-			{
-				if (beat % (6144 / beats[i]) == 0)
+				if (ClientPrefs.indexedQuantBpmLookup)
 				{
-					beat = beats[i];
-					foundQuant = i;
-					break;
+					// Conductor already tracks the active BPM segment during forward playback.
+					final activeBpm:BPMChangeEvent = Conductor.getBPMFromSeconds(timeToCheck);
+					if (activeBpm != null)
+					{
+						theCurBPM = activeBpm.bpm;
+						timeToCheck -= activeBpm.songTime;
+						stepCrochet = (60 / theCurBPM) * 1000;
+					}
+				}
+				else
+				{
+					for (i in 0...bpmMap.length)
+					{
+						final bpmChange:BPMChangeEvent = bpmMap[i];
+						if (timeToCheck >= bpmChange.songTime)
+						{
+							latestBpmChangeIndex = i;
+							latestBpmChange = bpmChange;
+						}
+					}
+					if (latestBpmChangeIndex >= 0)
+					{
+						theCurBPM = latestBpmChange.bpm;
+						timeToCheck -= latestBpmChange.songTime;
+						stepCrochet = (60 / theCurBPM) * 1000;
+					}
+				}
+
+				var beat:Int = Math.round((timeToCheck / stepCrochet) * 1536);
+				for (i in 0...beats.length)
+				{
+					if (beat % (6144 / beats[i]) == 0)
+					{
+						beat = beats[i];
+						foundQuant = i;
+						break;
+					}
+				}
+
+				if (ClientPrefs.cacheQuantColorBuckets)
+				{
+					quantCacheValid = true;
+					quantCacheTime = originalTime;
+					quantCacheMap = bpmMap;
+					quantCacheBaseBpm = baseBpm;
+					quantCacheBucket = foundQuant;
 				}
 			}
 
 			if (rgbShader != null)
 			{
-				rgbShader.r = ClientPrefs.quantRGB[foundQuant][0];
-				rgbShader.g = ClientPrefs.quantRGB[foundQuant][1];
-				rgbShader.b = ClientPrefs.quantRGB[foundQuant][2];
+				final red:FlxColor = ClientPrefs.quantRGB[foundQuant][0];
+				final green:FlxColor = ClientPrefs.quantRGB[foundQuant][1];
+				final blue:FlxColor = ClientPrefs.quantRGB[foundQuant][2];
+				if (!ClientPrefs.skipUnchangedNoteRgbWrites || rgbShader.r != red) rgbShader.r = red;
+				if (!ClientPrefs.skipUnchangedNoteRgbWrites || rgbShader.g != green) rgbShader.g = green;
+				if (!ClientPrefs.skipUnchangedNoteRgbWrites || rgbShader.b != blue) rgbShader.b = blue;
 			}
 		}
 	}
