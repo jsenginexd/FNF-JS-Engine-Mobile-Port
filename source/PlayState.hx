@@ -5711,6 +5711,19 @@ class PlayState extends MusicBeatState
 		return FlxSort.byValues(order, a.y, b.y);
 	}
 
+	// Optional overlay mode: depth-sort across all lanes, then use lane as a
+	// deterministic tie-breaker. This lets close/stacked arrows visibly overlap.
+	static function sortByYThenLane(order:Int, a:Note, b:Note):Int
+	{
+		if (a == null) return b == null ? 0 : 1;
+		if (b == null) return -1;
+		final yOrder:Int = FlxSort.byValues(order, a.y, b.y);
+		if (yOrder != 0) return yOrder;
+		final la:Int = a.noteData + (a.mustPress ? 8 : 0);
+		final lb:Int = b.noteData + (b.mustPress ? 8 : 0);
+		return la < lb ? -1 : (la > lb ? 1 : 0);
+	}
+
 	static inline function noteComesAfter(a:Note, b:Note, order:Int):Bool
 	{
 		if (a == null) return b != null;
@@ -5861,6 +5874,14 @@ class PlayState extends MusicBeatState
 
 	private function bucketSortNotes(group:FlxTypedGroup<Note>, order:Int):Void
 	{
+		// Keep the normal lane-batched path as the fast default. Overlay mode
+		// deliberately prioritizes visual depth across lanes instead.
+		if (ClientPrefs.overlayNotes)
+		{
+			group.sort(sortByYThenLane, order);
+			return;
+		}
+
 		final members:Array<Note> = group.members;
 		final length:Int = members.length;
 		if (length < 2) return;
