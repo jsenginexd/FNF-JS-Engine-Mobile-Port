@@ -298,16 +298,21 @@ class Note extends FlxSprite
 	}
 
 	var noteColor:Array<FlxColor>;
+
+	private inline function setNoteRgbValues(red:FlxColor, green:FlxColor, blue:FlxColor):Void
+	{
+		if (rgbShader == null) return;
+		if (!ClientPrefs.skipUnchangedNoteRgbWrites || rgbShader.r != red) rgbShader.r = red;
+		if (!ClientPrefs.skipUnchangedNoteRgbWrites || rgbShader.g != green) rgbShader.g = green;
+		if (!ClientPrefs.skipUnchangedNoteRgbWrites || rgbShader.b != blue) rgbShader.b = blue;
+	}
+
 	public function defaultRGB()
 	{
 		noteColor = !pixelNote ? ClientPrefs.arrowRGB[noteData] : ClientPrefs.arrowRGBPixel[noteData];
 
 		if (noteColor != null && noteData > -1 && noteData <= noteColor.length)
-		{
-			rgbShader.r = noteColor[0];
-			rgbShader.g = noteColor[1];
-			rgbShader.b = noteColor[2];
-		}
+			setNoteRgbValues(noteColor[0], noteColor[1], noteColor[2]);
 	}
 
 	private function set_noteType(value:String):String {
@@ -788,6 +793,12 @@ class Note extends FlxSprite
 	}
 
 	var superCoolColor = null;
+	private var rainbowNoteColorCacheValid:Bool = false;
+	private var rainbowNoteColorCacheStrumTime:Float = 0;
+	private var rainbowNoteColorCachePeriod:Float = 0;
+	private var rainbowNoteColorCacheCrochet:Float = 0;
+	private var cachedRainbowNoteColor:FlxColor = 0xFFFF0000;
+	private var cachedRainbowDarkColor:FlxColor = 0xFF4C0000;
 	var arr:Array<Int> = [255, 255, 255];
 	var rainbowTime = 0.0;
 	public function updateRGBColors()
@@ -799,11 +810,20 @@ class Note extends FlxSprite
 		{
 			case 'Rainbow':
 			rainbowTime = (ClientPrefs.rainbowTime != 0 ? ClientPrefs.rainbowTime * 1000 : Conductor.crochet);
-			superCoolColor = new FlxColor(0xFFFF0000);
-			superCoolColor.hue = (strumTime / rainbowTime * 360) % 360;
-			rgbShader.r = superCoolColor;
-			rgbShader.g = FlxColor.WHITE;
-			rgbShader.b = superCoolColor.getDarkened(0.7);
+			if (!ClientPrefs.cacheRainbowNoteColors || !rainbowNoteColorCacheValid ||
+				rainbowNoteColorCacheStrumTime != strumTime || rainbowNoteColorCachePeriod != rainbowTime ||
+				rainbowNoteColorCacheCrochet != Conductor.crochet)
+			{
+				superCoolColor = new FlxColor(0xFFFF0000);
+				superCoolColor.hue = (strumTime / rainbowTime * 360) % 360;
+				cachedRainbowNoteColor = superCoolColor;
+				cachedRainbowDarkColor = superCoolColor.getDarkened(0.7);
+				rainbowNoteColorCacheStrumTime = strumTime;
+				rainbowNoteColorCachePeriod = rainbowTime;
+				rainbowNoteColorCacheCrochet = Conductor.crochet;
+				rainbowNoteColorCacheValid = true;
+			}
+			setNoteRgbValues(cachedRainbowNoteColor, FlxColor.WHITE, cachedRainbowDarkColor);
 
 			case 'Quant-Based':
 			CoolUtil.checkNoteQuant(this, (!isSustainNote ? strumTime : parentST), rgbShader);
@@ -815,10 +835,8 @@ class Note extends FlxSprite
 				if (gfNote) arr = CoolUtil.getHealthColors(PlayState.instance.gf);
 				if (noteData > -1)
 				{
-					rgbShader.r = FlxColor.fromRGB(arr[0], arr[1], arr[2]);
-					rgbShader.g = FlxColor.WHITE;
-					rgbShader.b = rgbShader.r;
-					rgbShader.b = rgbShader.b.getDarkened(0.7);
+					final characterColor:FlxColor = FlxColor.fromRGB(arr[0], arr[1], arr[2]);
+					setNoteRgbValues(characterColor, FlxColor.WHITE, characterColor.getDarkened(0.7));
 				}
 			}
 			else defaultRGB();
@@ -829,9 +847,7 @@ class Note extends FlxSprite
 		if (noteType == 'Hurt Note' && rgbShader != null)
 		{
 			// note colors
-			rgbShader.r = 0xFF101010;
-			rgbShader.g = 0xFFFF0000;
-			rgbShader.b = 0xFF990022;
+			setNoteRgbValues(0xFF101010, 0xFFFF0000, 0xFF990022);
 
 			// splash data and colors
 			noteSplashData.r = 0xFFFF0000;
