@@ -193,8 +193,8 @@ specifically for new runtime code paths. Each has its own persisted
    values.
 9. **Skip Static Receptor Updates**: skips animation traversal only for a
    one-frame static receptor with no pending reset.
-10. **Skip Duplicate Receptor Plays**: does not restart the same active
-    receptor animation unless the caller forces a restart.
+10. **Skip Duplicate Receptor Plays**: skips duplicate one-frame receptor animations only; multi-frame press/confirm
+    animations remain restartable.
 11. **Cache Receptor Alignment**: skips offset/origin recalculation while the
     active receptor animation frame is unchanged; atlas reload invalidates it.
 12. **Cache Spawn Window Math**: recalculates the spawn lead window only when
