@@ -73,6 +73,12 @@ class PlayState extends MusicBeatState
 	public var playbackRate(default, set):Float = 1;
 
 	public var npsSpeedMult:Float = 1;
+	private var npsWindowCacheValid:Bool = false;
+	private var npsWindowCacheSpeed:Float = 0;
+	private var npsWindowCacheValue:Float = 0;
+	private var botEnergyHudCacheValid:Bool = false;
+	private var botEnergyHudCacheValue:Float = 0;
+	private var botEnergyHudCacheHeight:Float = 0;
 
 	public var frameCaptured:Int = 0;
 
@@ -2322,7 +2328,9 @@ class PlayState extends MusicBeatState
 				tempScore = 'Score: ' + formattedScore;
 		}
 
-		scoreTxt.text = '${tempScore}\n';
+		final scoreLine:String = '${tempScore}\\n';
+		if (!ClientPrefs.skipUnchangedScoreTextWrites || scoreTxt.text != scoreLine)
+			scoreTxt.text = scoreLine;
 
 		#if LUA_ALLOWED
 		if (luaArray.length > 0) callOnLuas('onUpdateScore', [miss]);
@@ -3371,17 +3379,30 @@ class PlayState extends MusicBeatState
 			}
 		}
 
-		// Avoid regenerating the HUD text bitmap and dirtying display properties
-		// every frame when Bot Energy is unchanged.
-		final energyColor:FlxColor = botEnergy > 1.8 ? 0xFF00BC12 : (botEnergy < 0.2 ? 0xFFC60000 : 0xFF0094FF);
-		if (energyBar.color != energyColor) energyBar.color = energyColor;
-		if (energyTxt.color != energyColor) energyTxt.color = energyColor;
+		// Reuse the complete HUD calculation while its inputs remain unchanged.
+		// Scripted charts bypass this cache because they may edit HUD objects at runtime.
+		var canCacheEnergyHud:Bool = ClientPrefs.cacheBotEnergyHud;
+		#if LUA_ALLOWED
+		if (luaArray.length > 0) canCacheEnergyHud = false;
+		#end
+		final sameEnergyHudInputs:Bool = canCacheEnergyHud && botEnergyHudCacheValid &&
+			botEnergyHudCacheValue == botEnergy && botEnergyHudCacheHeight == FlxG.height;
+		if (!sameEnergyHudInputs)
+		{
+			final energyColor:FlxColor = botEnergy > 1.8 ? 0xFF00BC12 : (botEnergy < 0.2 ? 0xFFC60000 : 0xFF0094FF);
+			if (energyBar.color != energyColor) energyBar.color = energyColor;
+			if (energyTxt.color != energyColor) energyTxt.color = energyColor;
 
-		final energyText:String = botEnergy < 2 ? FlxMath.roundDecimal(botEnergy * 50, 0) + '%' : 'Full';
-		if (energyTxt.text != energyText) energyTxt.text = energyText;
+			final energyText:String = botEnergy < 2 ? FlxMath.roundDecimal(botEnergy * 50, 0) + '%' : 'Full';
+			if (energyTxt.text != energyText) energyTxt.text = energyText;
 
-		final energyY:Float = (FlxG.height / 1.3) - (botEnergy * 50 * 4);
-		if (energyTxt.y != energyY) energyTxt.y = energyY;
+			final energyY:Float = (FlxG.height / 1.3) - (botEnergy * 50 * 4);
+			if (energyTxt.y != energyY) energyTxt.y = energyY;
+
+			botEnergyHudCacheValue = botEnergy;
+			botEnergyHudCacheHeight = FlxG.height;
+			botEnergyHudCacheValid = true;
+		}
 
 		#if LUA_ALLOWED
 		if (luaArray.length > 0) callOnLuas('onUpdate', [elapsed]);
@@ -3419,7 +3440,18 @@ class PlayState extends MusicBeatState
 		if (ClientPrefs.showNPS && (notesHitStartIndex < notesHitDateArray.length || oppNotesHitStartIndex < oppNotesHitDateArray.length)) {
 			// Histories are appended in hit-time order. Advance cursors instead of
 			// Array.splice(0, n), which copied every surviving sample on each frame.
-			final npsWindow:Float = 1000 * npsSpeedMult;
+			if (!ClientPrefs.cacheNpsWindowMath)
+			{
+				npsWindowCacheValue = 1000 * npsSpeedMult;
+				npsWindowCacheValid = false;
+			}
+			else if (!npsWindowCacheValid || npsWindowCacheSpeed != npsSpeedMult)
+			{
+				npsWindowCacheSpeed = npsSpeedMult;
+				npsWindowCacheValue = 1000 * npsSpeedMult;
+				npsWindowCacheValid = true;
+			}
+			final npsWindow:Float = npsWindowCacheValue;
 			final currentSongPosition:Float = Conductor.songPosition;
 
 			while (notesHitStartIndex < notesHitDateArray.length)
@@ -3547,33 +3579,17 @@ class PlayState extends MusicBeatState
 		}
 
 
-		if (iconP1.animation.numFrames == 3) {
-			if (healthBar.percent < 20)
-				iconP1.animation.curAnim.curFrame = 1;
-			else if (healthBar.percent > 80)
-				iconP1.animation.curAnim.curFrame = 2;
-			else
-				iconP1.animation.curAnim.curFrame = 0;
-		}
-		else {
-			if (healthBar.percent < 20)
-				iconP1.animation.curAnim.curFrame = 1;
-			else
-				iconP1.animation.curAnim.curFrame = 0;
-		}
-		if (iconP2.animation.numFrames == 3) {
-			if (healthBar.percent > 80)
-				iconP2.animation.curAnim.curFrame = 1;
-			else if (healthBar.percent < 20)
-				iconP2.animation.curAnim.curFrame = 2;
-			else
-				iconP2.animation.curAnim.curFrame = 0;
-		} else {
-			if (healthBar.percent > 80)
-				iconP2.animation.curAnim.curFrame = 1;
-			else
-				iconP2.animation.curAnim.curFrame = 0;
-		}
+		final iconP1Frame:Int = iconP1.animation.numFrames == 3
+			? (healthBar.percent < 20 ? 1 : (healthBar.percent > 80 ? 2 : 0))
+			: (healthBar.percent < 20 ? 1 : 0);
+		if (!ClientPrefs.skipUnchangedIconFrameWrites || iconP1.animation.curAnim.curFrame != iconP1Frame)
+			iconP1.animation.curAnim.curFrame = iconP1Frame;
+
+		final iconP2Frame:Int = iconP2.animation.numFrames == 3
+			? (healthBar.percent > 80 ? 1 : (healthBar.percent < 20 ? 2 : 0))
+			: (healthBar.percent > 80 ? 1 : 0);
+		if (!ClientPrefs.skipUnchangedIconFrameWrites || iconP2.animation.curAnim.curFrame != iconP2Frame)
+			iconP2.animation.curAnim.curFrame = iconP2Frame;
 
 		if (health > maxHealth)
 			health = maxHealth;
@@ -3649,9 +3665,17 @@ class PlayState extends MusicBeatState
 
 		if (camZooming)
 		{
-			camBopFactor = FlxMath.lerp(0, camBopFactor, CoolUtil.boundTo(1 - (elapsed * 3.125 * camZoomingDecay * playbackRate), 0, 1));
-
-			camHUD.zoom = FlxMath.lerp(1, camHUD.zoom, CoolUtil.boundTo(1 - (elapsed * 3.125 * camZoomingDecay * playbackRate), 0, 1));
+			if (ClientPrefs.cacheCameraDampingFactor)
+			{
+				final dampingFactor:Float = CoolUtil.boundTo(1 - (elapsed * 3.125 * camZoomingDecay * playbackRate), 0, 1);
+				camBopFactor = FlxMath.lerp(0, camBopFactor, dampingFactor);
+				camHUD.zoom = FlxMath.lerp(1, camHUD.zoom, dampingFactor);
+			}
+			else
+			{
+				camBopFactor = FlxMath.lerp(0, camBopFactor, CoolUtil.boundTo(1 - (elapsed * 3.125 * camZoomingDecay * playbackRate), 0, 1));
+				camHUD.zoom = FlxMath.lerp(1, camHUD.zoom, CoolUtil.boundTo(1 - (elapsed * 3.125 * camZoomingDecay * playbackRate), 0, 1));
+			}
 		}
 		FlxG.camera.zoom = defaultCamZoom + camBopFactor;
 
@@ -3906,10 +3930,16 @@ class PlayState extends MusicBeatState
 				final newPsychLerpAmount:Float = CoolUtil.boundTo(1 - (elapsed * 9 * playbackRate), 0, 1);
 				final multP1:Float = FlxMath.lerp(1, iconP1.scale.x, newPsychLerpAmount);
 				final multP2:Float = FlxMath.lerp(1, iconP2.scale.x, newPsychLerpAmount);
-				iconP1.scale.set(multP1, multP1);
-				iconP2.scale.set(multP2, multP2);
-				iconP1.updateHitbox();
-				iconP2.updateHitbox();
+				if (!ClientPrefs.skipUnchangedIconHitboxUpdates || iconP1.scale.x != multP1 || iconP1.scale.y != multP1)
+				{
+					iconP1.scale.set(multP1, multP1);
+					iconP1.updateHitbox();
+				}
+				if (!ClientPrefs.skipUnchangedIconHitboxUpdates || iconP2.scale.x != multP2 || iconP2.scale.y != multP2)
+				{
+					iconP2.scale.set(multP2, multP2);
+					iconP2.updateHitbox();
+				}
 		}
 
 		if (ClientPrefs.iconBounceType == 'Golden Apple') {
@@ -3926,14 +3956,18 @@ class PlayState extends MusicBeatState
 		{
 			percent = 1 - (ClientPrefs.smoothHPBug ? (displayedHealth / maxHealth) : (FlxMath.bound(displayedHealth, 0, maxHealth) / maxHealth));
 
-			iconP1.x = 0 + healthBar.x + (healthBar.width * percent) + (150 * iconP1.scale.x - 150) / 2 - iconOffset;
-			iconP2.x = 0 + healthBar.x + (healthBar.width * percent) - (150 * iconP2.scale.x) / 2 - iconOffset * 2;
+			final targetP1X:Float = 0 + healthBar.x + (healthBar.width * percent) + (150 * iconP1.scale.x - 150) / 2 - iconOffset;
+			final targetP2X:Float = 0 + healthBar.x + (healthBar.width * percent) - (150 * iconP2.scale.x) / 2 - iconOffset * 2;
+			if (!ClientPrefs.skipUnchangedIconPositionWrites || iconP1.x != targetP1X) iconP1.x = targetP1X;
+			if (!ClientPrefs.skipUnchangedIconPositionWrites || iconP2.x != targetP2X) iconP2.x = targetP2X;
 		}
 		else //mb forgot to include this
 		{
 			center = healthBar.x + (healthBar.width * (FlxMath.remapToRange(healthBar.percent, 0, 100, 100, 0) * 0.01));
-			iconP1.x = center + (150 * iconP1.scale.x - 150) / 2 - iconOffset;
-			iconP2.x = center - (150 * iconP2.scale.x) / 2 - iconOffset * 2;
+			final targetP1X:Float = center + (150 * iconP1.scale.x - 150) / 2 - iconOffset;
+			final targetP2X:Float = center - (150 * iconP2.scale.x) / 2 - iconOffset * 2;
+			if (!ClientPrefs.skipUnchangedIconPositionWrites || iconP1.x != targetP1X) iconP1.x = targetP1X;
+			if (!ClientPrefs.skipUnchangedIconPositionWrites || iconP2.x != targetP2X) iconP2.x = targetP2X;
 		}
 	}
 
@@ -5549,6 +5583,11 @@ class PlayState extends MusicBeatState
 
 	//This function handles note spawning.
 	var NOTE_SPAWN_TIME:Float = 0;
+	private var spawnWindowCacheValid:Bool = false;
+	private var spawnWindowCacheSongSpeed:Float = 0;
+	private var spawnWindowCacheDynamic:Bool = false;
+	private var spawnWindowCacheMultiplier:Float = 0;
+	private var spawnWindowCacheValue:Float = 0;
 	var targetNote:PreloadedChartNote = null;
 	var spawnedNote:Note;
 	var profDraw:Float = 0;
@@ -6096,7 +6135,25 @@ class PlayState extends MusicBeatState
 		if (unspawnNotes[notesAddedCount] != null)
 		{
 			//notesAddedCount = 0;
-			NOTE_SPAWN_TIME = (ClientPrefs.dynamicSpawnTime ? (1600 / songSpeed) : 1600 * ClientPrefs.noteSpawnTime);
+			if (!ClientPrefs.cacheSpawnWindowMath)
+		{
+			spawnWindowCacheValid = false;
+			NOTE_SPAWN_TIME = ClientPrefs.dynamicSpawnTime ? (1600 / songSpeed) : 1600 * ClientPrefs.noteSpawnTime;
+		}
+		else
+		{
+			if (!spawnWindowCacheValid || spawnWindowCacheSongSpeed != songSpeed ||
+				spawnWindowCacheDynamic != ClientPrefs.dynamicSpawnTime ||
+				spawnWindowCacheMultiplier != ClientPrefs.noteSpawnTime)
+			{
+				spawnWindowCacheSongSpeed = songSpeed;
+				spawnWindowCacheDynamic = ClientPrefs.dynamicSpawnTime;
+				spawnWindowCacheMultiplier = ClientPrefs.noteSpawnTime;
+				spawnWindowCacheValue = ClientPrefs.dynamicSpawnTime ? (1600 / songSpeed) : 1600 * ClientPrefs.noteSpawnTime;
+				spawnWindowCacheValid = true;
+			}
+			NOTE_SPAWN_TIME = spawnWindowCacheValue;
+		}
 			targetNote = unspawnNotes[notesAddedCount];
 
 			if (targetNote != null && !targetNote.wasHit)
