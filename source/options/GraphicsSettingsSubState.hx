@@ -30,7 +30,7 @@ class GraphicsSettingsSubState extends BaseOptionsMenu
 
     final overlayOption:Option = new Option('Notas superpuestas',
       'Permite que las flechas de distintos carriles se dibujen unas encima de otras. Mejora la superposición visual en patrones densos; puede reducir el agrupamiento de shaders.',
-      'overlayNotes', 'bool', false);
+      'overlayNotes', 'bool', true);
     addOption(overlayOption);
 
     final option:Option = new Option('Shaders', // Name
