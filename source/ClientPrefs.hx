@@ -438,6 +438,19 @@ class ClientPrefs { //default settings if it can't find a save file containing y
 			FlxG.save.flush();
 		}
 
+		// V6 removes a saved positive active-note cap on mobile. The default
+		// 0 value means unlimited; players can still choose a custom cap later.
+		if (FlxG.save.data.mobileSpeedPresetV6 != true)
+		{
+			if (maxNotes > 0)
+			{
+				maxNotes = 0;
+				FlxG.save.data.maxNotes = 0;
+			}
+			FlxG.save.data.mobileSpeedPresetV6 = true;
+			FlxG.save.flush();
+		}
+
 		// the touch hitbox is read through Controls like a gamepad, never through keyboard events
 		controllerMode = true;
 		#end
