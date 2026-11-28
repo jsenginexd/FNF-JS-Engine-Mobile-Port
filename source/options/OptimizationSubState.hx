@@ -164,7 +164,7 @@ class OptimizationSubState extends BaseOptionsMenu
       'Skips the animation update traversal for one-frame static receptors with no pending reset.',
       'skipStaticReceptorUpdates', 'bool', #if mobile true #else false #end));
     addOption(new Option('Skip Duplicate Receptor Plays',
-      'Avoids restarting a receptor animation that is already playing, unless a forced restart is requested.',
+      'Skips duplicate one-frame receptor animations only. Multi-frame press/confirm animations can still restart normally.',
       'skipDuplicateReceptorPlays', 'bool', #if mobile true #else false #end));
     addOption(new Option('Cache Receptor Alignment',
       'Avoids recalculating receptor offsets/origin while its animation frame is unchanged.',
