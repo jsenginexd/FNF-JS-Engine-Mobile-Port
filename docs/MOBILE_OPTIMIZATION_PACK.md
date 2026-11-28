@@ -8,7 +8,7 @@ than copied as incompatible C++.
 ## Visual quality (implemented)
 
 1. **Original pixel-stage art restored**: the three `pixelUI/noteskins` sheets are back to their original 68x85 dimensions; the 40x25 downscaled replacements are removed.
-2. **Regular-stage note atlas**: normal mobile stages use the original Sparrow note art instead of being forced onto pixelUI. The 5470x238 atlas is downsampled proportionally to 3500x152, with matching Sparrow XML coordinates and root dimensions.
+2. **Regular-stage note atlas**: normal mobile stages keep the original 5470x238 Sparrow atlas at full source resolution. `NOTE_TEXTURE_QUALITY` stays at `1.0`; note textures and Sparrow XML coordinates are not downsampled or rewritten.
 3. **Display-size compensation**: the regular notes retain their intended on-screen size after atlas resampling. Pixel stages retain their original 17x17 source cells and scaling.
 4. **No note/frame reduction**: chart notes, sustain segments, receptor frames, and gameplay animation frames remain intact.
 
@@ -149,6 +149,26 @@ BotPlay charts before claiming a device-side FPS gain.
     rolling window and compact the arrays only after a large consumed prefix.
     This avoids shifting every surviving hit/date pair on each update while
     preserving the same rolling-window sums.
+
+## 35 additional Optimization-menu quick-access controls
+
+The Optimization menu now includes 35 more controls backed by existing
+`ClientPrefs` settings and runtime handlers. These are centralized shortcuts
+to settings that were previously spread across Graphics and Visuals menus; they
+are not 35 newly invented algorithms or a claim of 35 independent FPS gains.
+
+They cover stage quality, global antialiasing, general shaders, motion blur,
+GPU texture caching, dynamic spawn-window behavior, player/opponent splashes,
+note RGB coloring, simple popups, HUD/NPS/combo displays, miss ratings, health
+bar smoothing, flashing, camera/score zooms, FPS/RAM overlays, Botplay text,
+combo stacking, menu tips, Discord presence, startup update checks, rainbow FPS,
+render-time GC behavior, GO taunts, hitbox hints, mobile vibration, the Botplay
+watermark, legacy sustain presentation, and the render-profiling overlay.
+
+None of these controls changes the chart's note count, sustain-piece count,
+note atlas resolution, receptor frames, or note animation-frame count. Some
+controls intentionally trade optional effects or overlays for less work; the
+descriptions in the menu explain the individual trade-offs.
 
 ## Five new gameplay optimization controls
 
