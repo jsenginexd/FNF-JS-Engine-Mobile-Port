@@ -87,7 +87,7 @@ class ClientPrefs { //default settings if it can't find a save file containing y
 	public static var lowQuality:Bool = false;
 	public static var globalAntialiasing:Bool = true;
 	// Draw notes in global depth order so notes from different lanes can overlap cleanly.
-	public static var overlayNotes:Bool = false;
+	public static var overlayNotes:Bool = true;
 	public static var shaders:Bool = true;
 	// Screen-space GLSL motion blur on the gameplay camera; disabled by default.
 	public static var motionBlur:Bool = false;
