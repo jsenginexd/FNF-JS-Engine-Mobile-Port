@@ -170,6 +170,58 @@ note atlas resolution, receptor frames, or note animation-frame count. Some
 controls intentionally trade optional effects or overlays for less work; the
 descriptions in the menu explain the individual trade-offs.
 
+## 20 new engine-level Optimization controls
+
+Unlike the 35 quick-access settings above, these 20 switches were added
+specifically for new runtime code paths. Each has its own persisted
+`ClientPrefs` flag and can be enabled or disabled independently:
+
+1. **Cache BPM Time Queries**: memoizes repeated time-to-BPM lookups for an
+   unchanged BPM map and unchanged base tempo.
+2. **Cache BPM Step Queries**: memoizes repeated step-to-BPM lookups with the
+   same invalidation rules.
+3. **Cache Step Conversions**: caches exact repeated `getStep()` queries.
+4. **Cache Rounded Step Conversions**: caches exact repeated
+   `getStepRounded()` queries without changing its rounding expression.
+5. **Indexed Quant BPM Lookup**: uses Conductor's active BPM cursor instead of
+   scanning the full BPM-change array for quant colors.
+6. **Cache Quant Color Buckets**: reuses quant classification for notes sharing
+   the exact timestamp and timing-map inputs.
+7. **Cache Rainbow Note Colors**: retains the computed hue and dark color until
+   the note time or rainbow period changes.
+8. **Skip Unchanged Note RGB Writes**: avoids writing identical note RGB shader
+   values.
+9. **Skip Static Receptor Updates**: skips animation traversal only for a
+   one-frame static receptor with no pending reset.
+10. **Skip Duplicate Receptor Plays**: does not restart the same active
+    receptor animation unless the caller forces a restart.
+11. **Cache Receptor Alignment**: skips offset/origin recalculation while the
+    active receptor animation frame is unchanged; atlas reload invalidates it.
+12. **Cache Spawn Window Math**: recalculates the spawn lead window only when
+    its speed or preference inputs change.
+13. **Cache NPS Window Math**: reuses the NPS window multiplication until its
+    multiplier changes.
+14. **Cache Bot Energy HUD**: reuses unchanged Bot Energy HUD values and
+    bypasses the cache when Lua scripts are loaded.
+15. **Skip Unchanged Icon Frame Writes**: avoids reassigning an already-correct
+    health-icon frame.
+16. **Skip Unchanged Icon Hitbox Updates**: avoids refreshing icon hitboxes
+    when their scales have not changed.
+17. **Skip Unchanged Icon Position Writes**: avoids writing identical health
+    icon coordinates.
+18. **Cache Camera Damping Factor**: computes the same damping factor once and
+    reuses it for both camera layers.
+19. **Skip Unchanged Score Text Writes**: avoids assigning the score text when
+    the generated line is identical.
+20. **Cache Motion Blur Uniform Writes**: avoids uploading unchanged motion
+    direction and radius uniforms.
+
+All 20 default to enabled on mobile and disabled on non-mobile builds. They do
+not reduce the chart note count, NPS capacity, sustain segments, source texture
+resolution, receptor-frame count, or note animation-frame count. These are
+targeted CPU/property-write reductions, not a guaranteed FPS percentage; actual
+gains depend on the chart, scripts, and device workload.
+
 ## Nine active gameplay optimization controls
 
 The Optimization menu exposes nine active switches for note hot paths:
