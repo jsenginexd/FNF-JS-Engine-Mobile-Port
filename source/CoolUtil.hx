@@ -306,6 +306,7 @@ class CoolUtil
 	private static var quantCacheTime:Float = Math.NaN;
 	private static var quantCacheMap:Array<BPMChangeEvent> = null;
 	private static var quantCacheBaseBpm:Float = 0;
+	private static var quantCacheBaseCrochet:Float = 0;
 	private static var quantCacheBucket:Int = 0;
 	static var theCurBPM:Float = 0;
 	static var stepCrochet:Float = 0;
@@ -320,7 +321,8 @@ class CoolUtil
 			final bpmMap:Array<BPMChangeEvent> = Conductor.bpmChangeMap;
 			final baseBpm:Float = Conductor.bpm;
 			final hasCachedBucket:Bool = ClientPrefs.cacheQuantColorBuckets && quantCacheValid &&
-				quantCacheTime == originalTime && quantCacheMap == bpmMap && quantCacheBaseBpm == baseBpm;
+				quantCacheTime == originalTime && quantCacheMap == bpmMap && quantCacheBaseBpm == baseBpm &&
+				quantCacheBaseCrochet == Conductor.stepCrochet;
 
 			if (hasCachedBucket)
 			{
@@ -380,6 +382,7 @@ class CoolUtil
 					quantCacheTime = originalTime;
 					quantCacheMap = bpmMap;
 					quantCacheBaseBpm = baseBpm;
+					quantCacheBaseCrochet = Conductor.stepCrochet;
 					quantCacheBucket = foundQuant;
 				}
 			}
