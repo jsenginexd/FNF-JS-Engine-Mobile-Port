@@ -2328,7 +2328,7 @@ class PlayState extends MusicBeatState
 				tempScore = 'Score: ' + formattedScore;
 		}
 
-		final scoreLine:String = '${tempScore}\\n';
+		final scoreLine:String = '${tempScore}\n';
 		if (!ClientPrefs.skipUnchangedScoreTextWrites || scoreTxt.text != scoreLine)
 			scoreTxt.text = scoreLine;
 
