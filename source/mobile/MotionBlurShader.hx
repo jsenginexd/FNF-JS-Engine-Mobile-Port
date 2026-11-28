@@ -103,18 +103,26 @@ class MotionBlurShader extends FlxShader
 		final magnitude:Float = Math.sqrt(pixelX * pixelX + pixelY * pixelY);
 		if (safeStrength <= 0.0 || magnitude < 0.05)
 		{
-			uDirection.value[0] = 0.0;
-			uDirection.value[1] = 1.0;
-			uBlurPixels.value[0] = 0.0;
+			if (!ClientPrefs.cacheMotionBlurUniformWrites || uDirection.value[0] != 0.0)
+				uDirection.value[0] = 0.0;
+			if (!ClientPrefs.cacheMotionBlurUniformWrites || uDirection.value[1] != 1.0)
+				uDirection.value[1] = 1.0;
+			if (!ClientPrefs.cacheMotionBlurUniformWrites || uBlurPixels.value[0] != 0.0)
+				uBlurPixels.value[0] = 0.0;
 			return false;
 		}
 
-		uDirection.value[0] = pixelX / magnitude;
-		uDirection.value[1] = pixelY / magnitude;
+		final directionX:Float = pixelX / magnitude;
+		final directionY:Float = pixelY / magnitude;
+		if (!ClientPrefs.cacheMotionBlurUniformWrites || uDirection.value[0] != directionX)
+			uDirection.value[0] = directionX;
+		if (!ClientPrefs.cacheMotionBlurUniformWrites || uDirection.value[1] != directionY)
+			uDirection.value[1] = directionY;
 		// Keep a strong but bounded streak; lower quality changes sample count,
 		// not the visual radius.
 		final radius:Float = Math.min(28.0, magnitude * (safeStrength / 12.0) * 2.4);
-		uBlurPixels.value[0] = radius;
+		if (!ClientPrefs.cacheMotionBlurUniformWrites || uBlurPixels.value[0] != radius)
+			uBlurPixels.value[0] = radius;
 		return radius >= 0.05;
 	}
 }
