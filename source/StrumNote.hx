@@ -14,6 +14,8 @@ class StrumNote extends FlxSprite
 	public var directionSin:Float = 1;
 	private var cachedDirection:Float = 90;
 	private var directionCacheValid:Bool = true;
+	private var alignedAnimation:Dynamic = null;
+	private var alignedFrame:Dynamic = null;
 
 	// Recalculate trigonometry only when a receptor's direction actually changes,
 	// rather than checking the cache once for every note that follows this receptor.
@@ -101,6 +103,9 @@ class StrumNote extends FlxSprite
 
 	public function reloadNote()
 	{
+		// Atlas reloads can replace frame geometry; force offset/origin refresh.
+		alignedAnimation = null;
+		alignedFrame = null;
 		var lastAnim:String = null;
 		if(animation.curAnim != null) lastAnim = animation.curAnim.name;
 
@@ -198,15 +203,30 @@ class StrumNote extends FlxSprite
 				resetAnim = 0;
 			}
 		}
+		final currentAnim = animation == null ? null : animation.curAnim;
+		// A one-frame static receptor has no animation work to perform.
+		if (ClientPrefs.skipStaticReceptorUpdates && resetAnim <= 0 &&
+			currentAnim != null && currentAnim.name == 'static' && currentAnim.numFrames <= 1)
+			return;
 		super.update(elapsed);
 	}
 
 	public function playAnim(anim:String, ?force:Bool = false, ?r:FlxColor, ?g:FlxColor, ?b:FlxColor) {
-		animation.play(anim, force);
+		final currentAnim = animation == null ? null : animation.curAnim;
+		final duplicateActiveAnim:Bool = ClientPrefs.skipDuplicateReceptorPlays && !force &&
+			currentAnim != null && currentAnim.name == anim && !currentAnim.finished;
+		if (!duplicateActiveAnim) animation.play(anim, force);
 		if(animation.curAnim != null)
 		{
-			centerOffsets();
-			centerOrigin();
+			final needsAlignment:Bool = !ClientPrefs.cacheReceptorAlignment ||
+				alignedAnimation != animation.curAnim || alignedFrame != frame;
+			if (needsAlignment)
+			{
+				centerOffsets();
+				centerOrigin();
+				alignedAnimation = animation.curAnim;
+				alignedFrame = frame;
+			}
 		}
 		if(useRGBShader)
 		{
