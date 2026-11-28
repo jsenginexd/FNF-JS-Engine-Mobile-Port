@@ -134,6 +134,115 @@ class OptimizationSubState extends BaseOptionsMenu
       'fastMobileNoteRenderLoop', 'bool', #if mobile true #else false #end);
     addOption(option);
 
+    // 35 additional quick-access performance controls. These reuse existing
+    // ClientPrefs fields and their established runtime handlers; they do not
+    // create duplicate state or alter chart notes, note frames, or note textures.
+    addOption(new Option('Low Quality Rendering',
+      'Reduces optional stage detail. Note sprites, note count, sustain pieces and note animation frames are unchanged.',
+      'lowQuality', 'bool', false));
+    addOption(new Option('Global Anti-Aliasing',
+      'Disable global edge smoothing to reduce GPU sampling work. Smooth Note Textures remains a separate note-specific setting.',
+      'globalAntialiasing', 'bool', true));
+    addOption(new Option('General Shaders',
+      'Turns off general shader effects. This is separate from the note RGB color shader setting.',
+      'shaders', 'bool', true));
+    addOption(new Option('Motion Blur',
+      'Enables or disables the motion-blur post effect. Disabling it reduces post-processing work.',
+      'motionBlur', 'bool', false));
+    addOption(new Option('GPU Texture Cache',
+      'Uses the engine GPU texture cache when supported. Keep enabled on mobile unless testing a graphics issue.',
+      'cacheOnGPU', 'bool', #if mobile true #else false #end));
+    addOption(new Option('Dynamic Note Spawn Window',
+      'Allows the engine to adjust the note spawn lead window. It does not discard chart notes or change hit timing.',
+      'dynamicSpawnTime', 'bool', false));
+    addOption(new Option('Player Note Splashes',
+      'Enables or disables player hit-splash effects. Notes and their animation frames are not affected.',
+      'noteSplashes', 'bool', true));
+    addOption(new Option('Opponent Note Splashes',
+      'Enables or disables opponent hit-splash effects. Notes and their animation frames are not affected.',
+      'oppNoteSplashes', 'bool', true));
+    addOption(new Option('Note RGB Color Shader',
+      'Enables or disables RGB note coloring. Smooth note sampling and the original note atlas remain independent.',
+      'enableColorShader', 'bool', true));
+    addOption(new Option('Simple Rating Popups',
+      'Uses the simpler rating-popup style to reduce extra popup work.',
+      'simplePopups', 'bool', false));
+    addOption(new Option('Hide HUD',
+      'Hides the HUD to reduce additional interface drawing. Gameplay notes and receptors remain visible.',
+      'hideHud', 'bool', false));
+    addOption(new Option('Show NPS Counter',
+      'Displays notes per second. Disable the counter to remove its recurring interface updates.',
+      'showNPS', 'bool', true));
+    addOption(new Option('Show Combo Information',
+      'Displays combo information. Disable it to reduce recurring interface updates.',
+      'showComboInfo', 'bool', true));
+    addOption(new Option('Miss Rating Popup',
+      'Displays a rating popup after a miss. Disable it to reduce popup creation.',
+      'missRating', 'bool', false));
+    addOption(new Option('Smooth Health Bar',
+      'Animates health-bar changes smoothly. Disable it to avoid the extra interpolation work.',
+      'smoothHealth', 'bool', true));
+    addOption(new Option('Smooth HP Bug Fix',
+      'Toggles the existing smooth-health compatibility behavior. Change only if you are comparing health-bar behavior.',
+      'smoothHPBug', 'bool', false));
+    addOption(new Option('Flashing Effects',
+      'Allows flashing visual effects. Disabling flashing can reduce some visual effect work.',
+      'flashing', 'bool', true));
+    addOption(new Option('Camera Beat Zooms',
+      'Enables camera zoom pulses on beats. Disable to remove those camera effects.',
+      'camZooms', 'bool', true));
+    addOption(new Option('Score Text Zoom',
+      'Enables the score-text zoom animation after hits. Disable to reduce that animation work.',
+      'scoreZoom', 'bool', true));
+    addOption(new Option('FPS Counter',
+      'Displays the FPS counter. Disable it to remove the counter update and draw work.',
+      'showFPS', 'bool', true));
+    addOption(new Option('RAM Usage Display',
+      'Displays current RAM usage. Disable it to remove periodic memory-stat updates.',
+      'showRamUsage', 'bool', #if mobile false #else true #end));
+    addOption(new Option('Peak RAM Display',
+      'Displays peak RAM usage. Disable it to remove the additional memory-stat display.',
+      'showMaxRamUsage', 'bool', #if mobile false #else true #end));
+    addOption(new Option('Botplay Text Fade',
+      'Enables fading animations on the Botplay label. Disable to keep the label static.',
+      'botTxtFade', 'bool', true));
+    addOption(new Option('Combo Popup Stacking',
+      'Stacks rating and combo popup objects. Disable if you prefer independent popup placement.',
+      'comboStacking', 'bool', true));
+    addOption(new Option('Main Menu Tips',
+      'Shows rotating tips in the main menu. Disable to remove this extra menu text.',
+      'tipTexts', 'bool', #if mobile false #else true #end));
+    addOption(new Option('Discord Rich Presence',
+      'Enables Discord Rich Presence where the platform supports it. This feature is desktop-only.',
+      'discordRPC', 'bool', #if mobile false #else true #end));
+    addOption(new Option('Startup Update Check',
+      'Checks for updates when the game starts. Disable to avoid the startup network check.',
+      'checkForUpdates', 'bool', #if mobile false #else true #end));
+    addOption(new Option('Rainbow FPS Counter',
+      'Enables the rainbow color effect on the FPS counter. Disable for a static counter.',
+      'rainbowFPS', 'bool', false));
+    addOption(new Option('No Render-Time GC',
+      'Uses the existing render-time garbage-collection preference. This can increase peak RAM; leave off if memory is limited.',
+      'noRenderGC', 'bool', false));
+    addOption(new Option('GO Taunt Animation',
+      'Enables character taunts on the GO countdown event. Disable to skip that optional animation.',
+      'tauntOnGo', 'bool', true));
+    addOption(new Option('Hide Hitbox Hints',
+      'Hides the mobile hitbox hint overlay. Touch controls and gameplay input continue to work.',
+      'hideHitboxHints', 'bool', false));
+    addOption(new Option('Mobile Button Vibration',
+      'Enables short vibration feedback for mobile button presses. Disable to avoid vibration work.',
+      'mobileVibration', 'bool', false));
+    addOption(new Option('Botplay Watermark',
+      'Displays the Botplay watermark. Disable to remove that extra interface element.',
+      'botWatermark', 'bool', true));
+    addOption(new Option('Old Sustain Note Style',
+      'Uses the legacy sustain-note presentation. This is a compatibility/visual option, not a guaranteed FPS boost.',
+      'oldSusStyle', 'bool', false));
+    addOption(new Option('Render Profiling Overlay',
+      'Shows rendered/skipped note counts and frame-phase timings for benchmarking. Keep off during normal play to avoid profiler overhead.',
+      'showRendered', 'bool', false));
+
     final option:Option = new Option('Max Rendered Notes: ', "The max amount of notes that the game can render onscreen.\nTo remove this limit, set it to 0.",
       'maxNotes', 'int', 0);
     addOption(option);
