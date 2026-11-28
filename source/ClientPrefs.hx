@@ -130,6 +130,28 @@ class ClientPrefs { //default settings if it can't find a save file containing y
 	public static var batchBotplaySkips:Bool = #if mobile true #else false #end;
 	public static var fastMobileNoteRenderLoop:Bool = false; // native Flixel drawing remains the verified path
 
+	// Original mobile hot-path controls. Each switch gates a distinct engine optimization.
+	public static var cacheBpmTimeQueries:Bool = #if mobile true #else false #end;
+	public static var cacheBpmStepQueries:Bool = #if mobile true #else false #end;
+	public static var cacheStepConversions:Bool = #if mobile true #else false #end;
+	public static var cacheRoundedStepConversions:Bool = #if mobile true #else false #end;
+	public static var indexedQuantBpmLookup:Bool = #if mobile true #else false #end;
+	public static var cacheQuantColorBuckets:Bool = #if mobile true #else false #end;
+	public static var cacheRainbowNoteColors:Bool = #if mobile true #else false #end;
+	public static var skipUnchangedNoteRgbWrites:Bool = #if mobile true #else false #end;
+	public static var skipStaticReceptorUpdates:Bool = #if mobile true #else false #end;
+	public static var skipDuplicateReceptorPlays:Bool = #if mobile true #else false #end;
+	public static var cacheReceptorAlignment:Bool = #if mobile true #else false #end;
+	public static var cacheSpawnWindowMath:Bool = #if mobile true #else false #end;
+	public static var cacheNpsWindowMath:Bool = #if mobile true #else false #end;
+	public static var cacheBotEnergyHud:Bool = #if mobile true #else false #end;
+	public static var skipUnchangedIconFrameWrites:Bool = #if mobile true #else false #end;
+	public static var skipUnchangedIconHitboxUpdates:Bool = #if mobile true #else false #end;
+	public static var skipUnchangedIconPositionWrites:Bool = #if mobile true #else false #end;
+	public static var cacheCameraDampingFactor:Bool = #if mobile true #else false #end;
+	public static var skipUnchangedScoreTextWrites:Bool = #if mobile true #else false #end;
+	public static var cacheMotionBlurUniformWrites:Bool = #if mobile true #else false #end;
+
 	//Secret Debug
 	public static var noGunsRNG:Bool = false;
 	public static var rainbowFPS:Bool = false;
