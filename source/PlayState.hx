@@ -6163,8 +6163,7 @@ class PlayState extends MusicBeatState
 						lateNote.wasHit = true;
 						notesAddedCount++;
 					}
-					if (unspawnNotes[notesAddedCount] != null)
-						targetNote = unspawnNotes[notesAddedCount];
+					targetNote = unspawnNotes[notesAddedCount];
 				}
 				#end
 				// The original opponent skip path refreshed score once per eligible
