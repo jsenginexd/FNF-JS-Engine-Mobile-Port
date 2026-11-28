@@ -128,7 +128,7 @@ class ClientPrefs { //default settings if it can't find a save file containing y
 	public static var cacheNoteTransforms:Bool = true;
 	public static var cacheSustainHitbox:Bool = true;
 	public static var batchBotplaySkips:Bool = #if mobile true #else false #end;
-	public static var fastMobileNoteRenderLoop:Bool = #if mobile true #else false #end;
+	public static var fastMobileNoteRenderLoop:Bool = false; // native Flixel drawing remains the verified path
 
 	//Secret Debug
 	public static var noGunsRNG:Bool = false;
