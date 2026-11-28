@@ -54,11 +54,13 @@ class MobileNoteRenderGroup extends FlxTypedGroup<Note>
 				index++;
 			}
 		}
-		finally
+		catch (error:Dynamic)
 		{
-			// A custom note draw can throw. Never leak this group's cameras into
-			// the rest of the game's render pass.
+			// Restore shared camera state even if a custom note draw throws.
 			@:privateAccess FlxCamera._defaultCameras = previousCameras;
+			throw error;
 		}
+		// Restore the previous cameras after a successful draw as well.
+		@:privateAccess FlxCamera._defaultCameras = previousCameras;
 	}
 }
