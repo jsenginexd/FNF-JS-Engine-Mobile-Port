@@ -6114,14 +6114,11 @@ class PlayState extends MusicBeatState
 				}
 				var refreshScoreAfterFastSkips:Int = 0;
 				final skipProfileStart:Float = ClientPrefs.showRendered ? haxe.Timer.stamp() : 0;
-				// Keep the same overdue-note throughput budget in both BotPlay paths.
-				// The old 400-note fallback caused a permanent backlog whenever Lua,
-				// shake effects, or custom note callbacks disabled the fast path.
-				// At 60 FPS, 37000 notes/frame allows up to 2.22M overdue notes/second.
-				// This is a hard ceiling, not guaranteed throughput; special notes and callbacks
-				// still use the original gameplay path to preserve their behavior.
+				// Limit normal BotPlay catch-up work per frame on mobile.
+				// Very old, ordinary notes can be discarded separately below so they
+				// do not keep the unspawn cursor trapped in an obsolete backlog.
 				#if mobile
-				final maxSkippedNotesPerFrame:Int = 37000;
+				final maxSkippedNotesPerFrame:Int = 1000;
 				var processedSkippedNotes:Int = 0;
 				#end
 				while (targetNote.strumTime <= Conductor.songPosition - ClientPrefs.noteOffset
@@ -6150,6 +6147,26 @@ class PlayState extends MusicBeatState
 						if (skippedCount > maxSkipped) maxSkipped = skippedCount;
 					}
 				}
+				#if mobile
+				// BotPlay may forget only ordinary notes that are far beyond any
+				// reasonable hit window. Keep special note types on the normal path,
+				// and disable this cleanup whenever Lua/shake/drain behavior is active
+				// (fastBotSkip is false in those cases).
+				if (fastBotSkip && processedSkippedNotes >= maxSkippedNotesPerFrame)
+				{
+					final lateNoteCutoff:Float = Conductor.songPosition - ClientPrefs.noteOffset - 1500;
+					while (unspawnNotes[notesAddedCount] != null)
+					{
+						final lateNote:PreloadedChartNote = unspawnNotes[notesAddedCount];
+						if (lateNote.strumTime > lateNoteCutoff || !canFastSkipBotNote(lateNote))
+							break;
+						lateNote.wasHit = true;
+						notesAddedCount++;
+					}
+					if (unspawnNotes[notesAddedCount] != null)
+						targetNote = unspawnNotes[notesAddedCount];
+				}
+				#end
 				// The original opponent skip path refreshed score once per eligible
 				// hit, up to five times per frame. Preserve that bound and count.
 				while (refreshScoreAfterFastSkips > 0 && scoreTxtUpdateFrame <= 4)
