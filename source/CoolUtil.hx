@@ -1,6 +1,7 @@
 package;
 
 import Song.SwagSong;
+import Conductor.BPMChangeEvent;
 import haxe.io.Bytes;
 import haxe.io.Path;
 import lime.app.Application;
