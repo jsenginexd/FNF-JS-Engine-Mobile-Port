@@ -28,6 +28,11 @@ class GraphicsSettingsSubState extends BaseOptionsMenu
     option.onChange = onChangeAntiAliasing; // Changing onChange is only needed if you want to make a special interaction after it changes the value
     addOption(option);
 
+    final overlayOption:Option = new Option('Notas superpuestas',
+      'Permite que las flechas de distintos carriles se dibujen unas encima de otras. Mejora la superposición visual en patrones densos; puede reducir el agrupamiento de shaders.',
+      'overlayNotes', 'bool', false);
+    addOption(overlayOption);
+
     final option:Option = new Option('Shaders', // Name
       'If unchecked, disables shaders.\nIt\'s used for some visual effects, and also CPU intensive for weaker PCs.', // Description
       'shaders', // Save data variable name
