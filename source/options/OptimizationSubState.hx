@@ -306,13 +306,13 @@ class OptimizationSubState extends BaseOptionsMenu
       'Shows rendered/skipped note counts and frame-phase timings for benchmarking. Keep off during normal play to avoid profiler overhead.',
       'showRendered', 'bool', false));
 
-    final option:Option = new Option('Max Rendered Notes: ', "The max amount of notes that the game can render onscreen.\nTo remove this limit, set it to 0.",
+    final option:Option = new Option('Max Active Notes: ', "Maximum active notes spawned at once.\nSet to 0 for unlimited. Very high caps can exceed device memory or GPU capacity.",
       'maxNotes', 'int', 0);
     addOption(option);
 
-    option.scrollSpeed = 2000;
+    option.scrollSpeed = 1000000;
     option.minValue = 0;
-    option.maxValue = 99999;
+    option.maxValue = 2147483647;
     option.displayFormat = '%v Notes';
 
     cameras = [FlxG.cameras.list[FlxG.cameras.list.length - 1]];
