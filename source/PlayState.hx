@@ -3894,6 +3894,10 @@ class PlayState extends MusicBeatState
 	// Health icon updaters
 	// This variable tracks the reset time for the Dave & Bambi/Strident Crisis icons.
 	var iconSizeResetTime:Float = 0;
+	private var iconP1HitboxCacheFrame:Dynamic = null;
+	private var iconP2HitboxCacheFrame:Dynamic = null;
+	private var iconP1HitboxCacheScale:Float = Math.NaN;
+	private var iconP2HitboxCacheScale:Float = Math.NaN;
 	public dynamic function updateIconsScale(elapsed:Float)
 	{
 		switch (ClientPrefs.iconBounceType) {
@@ -3930,15 +3934,25 @@ class PlayState extends MusicBeatState
 				final newPsychLerpAmount:Float = CoolUtil.boundTo(1 - (elapsed * 9 * playbackRate), 0, 1);
 				final multP1:Float = FlxMath.lerp(1, iconP1.scale.x, newPsychLerpAmount);
 				final multP2:Float = FlxMath.lerp(1, iconP2.scale.x, newPsychLerpAmount);
-				if (!ClientPrefs.skipUnchangedIconHitboxUpdates || iconP1.scale.x != multP1 || iconP1.scale.y != multP1)
+				final updateP1Hitbox:Bool = !ClientPrefs.skipUnchangedIconHitboxUpdates ||
+					iconP1.scale.x != multP1 || iconP1.scale.y != multP1 ||
+					iconP1HitboxCacheFrame != iconP1.frame || iconP1HitboxCacheScale != multP1;
+				if (updateP1Hitbox)
 				{
 					iconP1.scale.set(multP1, multP1);
 					iconP1.updateHitbox();
+					iconP1HitboxCacheFrame = iconP1.frame;
+					iconP1HitboxCacheScale = multP1;
 				}
-				if (!ClientPrefs.skipUnchangedIconHitboxUpdates || iconP2.scale.x != multP2 || iconP2.scale.y != multP2)
+				final updateP2Hitbox:Bool = !ClientPrefs.skipUnchangedIconHitboxUpdates ||
+					iconP2.scale.x != multP2 || iconP2.scale.y != multP2 ||
+					iconP2HitboxCacheFrame != iconP2.frame || iconP2HitboxCacheScale != multP2;
+				if (updateP2Hitbox)
 				{
 					iconP2.scale.set(multP2, multP2);
 					iconP2.updateHitbox();
+					iconP2HitboxCacheFrame = iconP2.frame;
+					iconP2HitboxCacheScale = multP2;
 				}
 		}
 
