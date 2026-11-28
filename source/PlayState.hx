@@ -3289,6 +3289,7 @@ class PlayState extends MusicBeatState
 
 	override public function update(elapsed:Float)
 	{
+		samplePerformanceFrame();
 		#if mobile
 		// dialogue/cutscenes need A/B, so they get the pad instead of the hitbox
 		if (mobile.MobileControls.instance != null)
@@ -3824,7 +3825,7 @@ class PlayState extends MusicBeatState
 			if (renderedStatsTimer <= 0)
 			{
 				renderedStatsTimer = 0.25;
-				if (!ffmpegMode) renderedTxt.text = 'Rendered/Skipped: ${formatNumber(amountOfRenderedNotes)}/${formatNumber(skippedCount)}/${formatNumber(maxRenderedNotes)}/${formatNumber(maxSkipped)}\nspawn ${Math.round(profSpawn * 10) / 10}ms (skip ${Math.round(profSkip * 10) / 10}ms) | notes ${Math.round(profUpdate * 10) / 10}ms | sustain ${Math.round(profSustain * 10) / 10}ms | sort ${Math.round(profSort * 10) / 10}ms | draw ${Math.round(profDraw * 10) / 10}ms';
+				if (!ffmpegMode) renderedTxt.text = 'FPS avg/1%/min: ${Math.round(perfAverageFps)}/${Math.round(perfOnePercentLowFps)}/${Math.round(perfMinimumFps)} | R/S: ${formatNumber(amountOfRenderedNotes)}/${formatNumber(skippedCount)}\nspawn ${Math.round(profSpawn * 10) / 10}ms (skip ${Math.round(profSkip * 10) / 10}ms) | notes ${Math.round(profUpdate * 10) / 10}ms | sustain ${Math.round(profSustain * 10) / 10}ms | sort ${Math.round(profSort * 10) / 10}ms | draw ${Math.round(profDraw * 10) / 10}ms';
 				else renderedTxt.text = 'Rendered Notes: ${formatNumber(amountOfRenderedNotes)}/${formatNumber(maxRenderedNotes)}/${formatNumber(notes.members.length + sustainNotes.members.length)}';
 			}
 		}
@@ -5558,6 +5559,82 @@ class PlayState extends MusicBeatState
 	var profSort:Float = 0;
 	// Throttle debug text regeneration; profiling numbers remain sampled each frame.
 	var renderedStatsTimer:Float = 0;
+
+	// Rolling frame-time window for the optional mobile benchmark overlay.
+	// 300 frames provide a recent sample without allocating on every update.
+	var frameTimeSamples:Array<Float> = [];
+	var frameTimeWriteIndex:Int = 0;
+	var frameTimeTotalMs:Float = 0.0;
+	var frameStatsRefreshMs:Float = 0.0;
+	var lastPerfFrameStamp:Float = 0.0;
+	var perfAverageFps:Float = 0.0;
+	var perfOnePercentLowFps:Float = 0.0;
+	var perfMinimumFps:Float = 0.0;
+
+	function samplePerformanceFrame():Void
+	{
+		if (!ClientPrefs.showRendered || ffmpegMode)
+		{
+			if (lastPerfFrameStamp != 0.0)
+			{
+				frameTimeSamples.resize(0);
+				frameTimeWriteIndex = 0;
+				frameTimeTotalMs = 0.0;
+				frameStatsRefreshMs = 0.0;
+				perfAverageFps = perfOnePercentLowFps = perfMinimumFps = 0.0;
+			}
+			lastPerfFrameStamp = 0.0;
+			return;
+		}
+
+		final now:Float = haxe.Timer.stamp();
+		if (lastPerfFrameStamp > 0.0)
+		{
+			final frameMs:Float = (now - lastPerfFrameStamp) * 1000.0;
+			// Ignore gaps longer than a second, which are usually app suspension,
+			// rather than a frame rendered by the game.
+			if (frameMs > 0.0 && frameMs <= 1000.0)
+			{
+				if (frameTimeSamples.length < 300)
+				{
+					frameTimeSamples.push(frameMs);
+					frameTimeTotalMs += frameMs;
+				}
+				else
+				{
+					frameTimeTotalMs -= frameTimeSamples[frameTimeWriteIndex];
+					frameTimeSamples[frameTimeWriteIndex] = frameMs;
+					frameTimeTotalMs += frameMs;
+					frameTimeWriteIndex = (frameTimeWriteIndex + 1) % 300;
+				}
+
+				final sampleCount:Int = frameTimeSamples.length;
+				if (sampleCount > 0 && frameTimeTotalMs > 0.0)
+					perfAverageFps = sampleCount * 1000.0 / frameTimeTotalMs;
+
+				frameStatsRefreshMs += frameMs;
+				if (sampleCount >= 60 && frameStatsRefreshMs >= 500.0)
+				{
+					frameStatsRefreshMs = 0.0;
+					final sortedFrameTimes:Array<Float> = frameTimeSamples.copy();
+					sortedFrameTimes.sort(function(a:Float, b:Float):Int
+					{
+						return a > b ? -1 : (a < b ? 1 : 0);
+					});
+
+					final slowFrameCount:Int = Std.int(Math.max(1, Math.ceil(sortedFrameTimes.length * 0.01)));
+					var slowFrameFpsTotal:Float = 0.0;
+					for (i in 0...slowFrameCount)
+						slowFrameFpsTotal += 1000.0 / sortedFrameTimes[i];
+
+					perfOnePercentLowFps = slowFrameFpsTotal / slowFrameCount;
+					perfMinimumFps = 1000.0 / sortedFrameTimes[0];
+				}
+			}
+		}
+		lastPerfFrameStamp = now;
+	}
+
 	override function draw():Void
 	{
 		if (ClientPrefs.showRendered)
