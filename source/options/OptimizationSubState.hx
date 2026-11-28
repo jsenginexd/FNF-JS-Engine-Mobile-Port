@@ -182,7 +182,7 @@ class OptimizationSubState extends BaseOptionsMenu
       'Does not assign the health icon frame when it is already on the correct frame.',
       'skipUnchangedIconFrameWrites', 'bool', #if mobile true #else false #end));
     addOption(new Option('Skip Unchanged Icon Hitbox Updates',
-      'Avoids receptor-style health icon hitbox refreshes when the icon scale is unchanged.',
+      'Skips health icon hitbox refreshes only while both scale and sprite frame remain unchanged.',
       'skipUnchangedIconHitboxUpdates', 'bool', #if mobile true #else false #end));
     addOption(new Option('Skip Unchanged Icon Position Writes',
       'Avoids dirtying icon position properties when the target coordinates have not changed.',
@@ -194,7 +194,7 @@ class OptimizationSubState extends BaseOptionsMenu
       'Avoids setting the score text bitmap when the final text is identical.',
       'skipUnchangedScoreTextWrites', 'bool', #if mobile true #else false #end));
     addOption(new Option('Cache Motion Blur Uniform Writes',
-      'Avoids uploading motion-blur direction/strength uniforms when their values have not changed.',
+      'Avoids rewriting unchanged motion-blur direction and strength uniform values on the CPU.',
       'cacheMotionBlurUniformWrites', 'bool', #if mobile true #else false #end));
 
     // 35 additional quick-access performance controls. These reuse existing
