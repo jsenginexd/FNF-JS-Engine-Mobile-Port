@@ -101,6 +101,22 @@ class MobileSpriteRenderer
 
 		final spriteCameras:Array<FlxCamera> = sprite._cameras == null ? inheritedCameras : sprite._cameras;
 		final cameraLength:Int = spriteCameras == null ? 0 : spriteCameras.length;
+
+		// Gameplay notes normally inherit one camera. Keep that common case
+		// branch-light instead of setting up a generic camera loop per arrow.
+		if (cameraLength == 1)
+		{
+			final camera:FlxCamera = spriteCameras[0];
+			if (camera != null && camera.visible && camera.exists && sprite.isOnScreen(camera))
+			{
+				if (sprite.isSimpleRender(camera))
+					sprite.drawSimple(camera);
+				else
+					sprite.drawComplex(camera);
+			}
+			return;
+		}
+
 		var cameraIndex:Int = 0;
 		while (cameraIndex < cameraLength)
 		{
