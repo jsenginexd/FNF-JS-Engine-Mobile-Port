@@ -35,13 +35,44 @@ class MobileSpriteRenderer
 		while (i < drawLength)
 		{
 			final basic:FlxBasic = members[i++];
-			if (basic == null || !basic.exists || !basic.visible) continue;
+			if (basic == null) continue;
 
-			final sprite:FlxSprite = Std.downcast(basic, FlxSprite);
-			if (sprite != null)
-				drawSprite(sprite, inheritedCameras);
-			else
+			// Only the exact base FlxSprite is safe to draw through the shared
+			// primitive path. SpriteGroups, FlxBars and custom sprites can
+			// override draw(); let those classes keep their own rendering logic.
+			if (Type.getClass(basic) == FlxSprite)
+			{
+				if (basic.exists && basic.visible)
+					drawSprite(cast basic, inheritedCameras);
+			}
+			else if (basic.exists && basic.visible)
 				basic.draw();
+		}
+
+		FlxCamera._defaultCameras = oldDefaultCameras;
+	}
+
+	/** Direct typed path for Note arrays: no per-note downcast or virtual draw dispatch. */
+	public static function drawSprites<T:FlxSprite>(
+		members:Array<T>,
+		groupCameras:Array<FlxCamera>,
+		memberCount:Int = -1
+	):Void
+	{
+		if (members == null) return;
+
+		final oldDefaultCameras:Array<FlxCamera> = FlxCamera._defaultCameras;
+		if (groupCameras != null)
+			FlxCamera._defaultCameras = groupCameras;
+
+		final inheritedCameras:Array<FlxCamera> = FlxCamera._defaultCameras;
+		final drawLength:Int = memberCount < 0 ? members.length : Std.int(Math.min(memberCount, members.length));
+		var i:Int = 0;
+		while (i < drawLength)
+		{
+			final sprite:FlxSprite = members[i++];
+			if (sprite != null && sprite.exists && sprite.visible)
+				drawSprite(sprite, inheritedCameras);
 		}
 
 		FlxCamera._defaultCameras = oldDefaultCameras;
@@ -83,18 +114,23 @@ class MobileSpriteRenderer
 		members:Array<FlxBasic>,
 		startIndex:Int,
 		memberCount:Int,
-		maxSprites:Int = 3
+		maxSprites:Int = 3,
+		maxVisited:Int = 12
 	):Int
 	{
-		if (members == null || maxSprites <= 0) return startIndex;
+		if (members == null || maxSprites <= 0 || maxVisited <= 0) return startIndex;
 
 		final limit:Int = Std.int(Math.min(memberCount, members.length));
 		var index:Int = Std.int(Math.max(0, startIndex));
 		var prepared:Int = 0;
-		while (index < limit && prepared < maxSprites)
+		var visited:Int = 0;
+		// Bound inspected entries as well as prepared sprites. Otherwise a state
+		// full of animated/non-sprite objects could scan the entire scene in one frame.
+		while (index < limit && prepared < maxSprites && visited < maxVisited)
 		{
 			final basic:FlxBasic = members[index++];
-			final sprite:FlxSprite = Std.downcast(basic, FlxSprite);
+			visited++;
+			final sprite:FlxSprite = basic == null ? null : Std.downcast(basic, FlxSprite);
 			if (sprite == null || !sprite.exists || !sprite.visible || sprite.animation == null ||
 				sprite.animation.curAnim != null || !sprite.dirty)
 				continue;
