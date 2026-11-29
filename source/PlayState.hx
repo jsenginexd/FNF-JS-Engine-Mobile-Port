@@ -6005,6 +6005,13 @@ class PlayState extends MusicBeatState
 						? sortByYThenLane(order, a, b)
 						: sortByLaneThenY(order, a, b);
 				});
+				// Sorting changes array positions, so refresh O(1) removal indices.
+				var sortedIndex:Int = 0;
+				while (sortedIndex < activeList.length)
+				{
+					activeList[sortedIndex].activeListIndex = sortedIndex;
+					sortedIndex++;
+				}
 			}
 			if (Std.isOfType(group, mobile.MobileNoteRenderGroup))
 			{
