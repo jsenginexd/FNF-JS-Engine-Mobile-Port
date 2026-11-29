@@ -8,8 +8,8 @@ import flixel.group.FlxGroup.FlxTypedGroup;
  * Flixel's normal group renderer scans every pooled member on every frame.
  * This renderer draws a compact snapshot rebuilt after note ordering changes,
  * so inactive pooled notes do not cost a per-frame traversal. Each note still
- * uses its original FlxSprite.draw() path, preserving cameras, shaders,
- * clipping, alpha, animation frames and pixel-perfect behavior.
+ * uses FlxSprite's existing frame, camera, transform and shader draw routines
+ * while bypassing per-note group/camera dispatch overhead.
  */
 @:access(flixel.FlxCamera)
 class MobileNoteRenderGroup extends FlxTypedGroup<Note>
