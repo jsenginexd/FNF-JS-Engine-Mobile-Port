@@ -6418,7 +6418,7 @@ class PlayState extends MusicBeatState
 				// Very old, ordinary notes can be discarded separately below so they
 				// do not keep the unspawn cursor trapped in an obsolete backlog.
 				#if mobile
-				final maxSkippedNotesPerFrame:Int = 1000;
+				final maxSkippedNotesPerFrame:Int = 10000;
 				var processedSkippedNotes:Int = 0;
 				#end
 				while (targetNote.strumTime <= Conductor.songPosition - ClientPrefs.noteOffset
