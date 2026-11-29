@@ -33,6 +33,13 @@ class GraphicsSettingsSubState extends BaseOptionsMenu
       'overlayNotes', 'bool', true);
     addOption(overlayOption);
 
+    #if mobile
+    final rendererOption:Option = new Option('Renderizado avanzado móvil',
+      'Activa el renderizador especializado para notas y sprites del escenario, además de preparar frames estáticos en pequeños lotes al entrar al nivel. Conserva el orden de dibujo y no reduce flechas. Desactívalo si algún mod presenta incompatibilidades.',
+      'advancedMobileRenderer', 'bool', false);
+    addOption(rendererOption);
+    #end
+
     final option:Option = new Option('Shaders', // Name
       'If unchecked, disables shaders.\nIt\'s used for some visual effects, and also CPU intensive for weaker PCs.', // Description
       'shaders', // Save data variable name
