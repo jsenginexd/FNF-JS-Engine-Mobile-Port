@@ -139,9 +139,12 @@ class PlayState extends MusicBeatState
 
 	public var notes:FlxTypedGroup<Note>;
 	public var sustainNotes:FlxTypedGroup<Note>;
-	// Compact live lists let mobile note updates skip dead pooled sprites; Flixel groups remain for drawing and gameplay order.
+	// Compact live lists let mobile note updates skip dead pooled sprites; Flixel groups remain for compatibility and drawing.
 	private var activeChartNotes:Array<Note> = [];
 	private var activeSustainChartNotes:Array<Note> = [];
+	// Stable tombstones keep live-note iteration order unchanged after removals.
+	private var activeChartTombstones:Int = 0;
+	private var activeSustainChartTombstones:Int = 0;
 	public var killNotes:Array<Note> = [];
 	// O(1) free lists replace FlxTypedGroup.recycle(), which linearly scans
 	// every member and becomes quadratic during dense chart spawn bursts.
@@ -3716,9 +3719,18 @@ class PlayState extends MusicBeatState
 				amountOfRenderedNotes = 0;
 				final profT1:Float = profileNotes ? haxe.Timer.stamp() : 0;
 
-				// Keep gameplay callbacks in the same render-group order as before.
+				// Mobile uses only currently spawned notes. Desktop and Lua/modchart
+				// builds retain the full group path for complete compatibility.
+				#if mobile
+				#if LUA_ALLOWED
+				final noteMembers:Array<Note> = luaArray.length > 0 ? notes.members : activeChartNotes;
+				#else
+				final noteMembers:Array<Note> = activeChartNotes;
+				#end
+				#else
 				final noteMembers:Array<Note> = notes.members;
-				final noteLength:Int = notes.length;
+				#end
+				final noteLength:Int = noteMembers.length;
 				var noteIndex:Int = 0;
 				while (noteIndex < noteLength)
 				{
@@ -3727,8 +3739,16 @@ class PlayState extends MusicBeatState
 				}
 				final profT2:Float = profileNotes ? haxe.Timer.stamp() : 0;
 
+				#if mobile
+				#if LUA_ALLOWED
+				final sustainMembers:Array<Note> = luaArray.length > 0 ? sustainNotes.members : activeSustainChartNotes;
+				#else
+				final sustainMembers:Array<Note> = activeSustainChartNotes;
+				#end
+				#else
 				final sustainMembers:Array<Note> = sustainNotes.members;
-				final sustainLength:Int = sustainNotes.length;
+				#end
+				final sustainLength:Int = sustainMembers.length;
 				noteIndex = 0;
 				while (noteIndex < sustainLength)
 				{
@@ -3749,7 +3769,9 @@ class PlayState extends MusicBeatState
 						noteSortFrame = 8;
 					}
 
-					final totalNotes:Int = noteLength + sustainLength;
+					// Sorting still touches the backing Flixel groups, including their
+					// pooled slots, so base the adaptive interval on their actual sizes.
+					final totalNotes:Int = notes.length + sustainNotes.length;
 					final sortInterval:Int = ClientPrefs.adaptiveNoteSorting ? (totalNotes > 2000 ? 8 : (totalNotes > 400 ? 4 : 1)) : 1;
 					#if LUA_ALLOWED
 					if (luaArray.length > 0)
@@ -4970,6 +4992,8 @@ class PlayState extends MusicBeatState
 		for (note in activeSustainChartNotes) if (note != null) note.activeListIndex = -1;
 		activeChartNotes.resize(0);
 		activeSustainChartNotes.resize(0);
+		activeChartTombstones = 0;
+		activeSustainChartTombstones = 0;
 		if (notes != null)
 		{
 			for (note in notes.members)
@@ -5904,10 +5928,30 @@ class PlayState extends MusicBeatState
 	#if mobile
 	private inline function refreshMobileNoteRenderer(group:FlxTypedGroup<Note>):Void
 	{
+		final isSustain:Bool = group == sustainNotes;
+		final activeList:Array<Note> = isSustain ? activeSustainChartNotes : activeChartNotes;
+		activeList.resize(0);
+
+		// The group has just been sorted. Rebuild the live list in that exact order
+		// so note-hit callbacks retain their established ordering while skipping pooled entries.
+		final members:Array<Note> = group.members;
+		var i:Int = 0;
+		while (i < members.length)
+		{
+			final note:Note = members[i++];
+			if (note != null && note.exists)
+			{
+				note.activeListIndex = activeList.length;
+				activeList.push(note);
+			}
+		}
+		if (isSustain) activeSustainChartTombstones = 0;
+		else activeChartTombstones = 0;
+
 		if (Std.isOfType(group, mobile.MobileNoteRenderGroup))
 		{
 			final renderer:mobile.MobileNoteRenderGroup = cast group;
-			renderer.rebuildRenderMembers(group.members);
+			renderer.rebuildRenderMembers(activeList);
 		}
 	}
 	#end
@@ -6024,22 +6068,43 @@ class PlayState extends MusicBeatState
 		activeList.push(note);
 	}
 
+	private function compactActiveChartList(activeList:Array<Note>, isSustain:Bool):Void
+	{
+		var readIndex:Int = 0;
+		var writeIndex:Int = 0;
+		final length:Int = activeList.length;
+		while (readIndex < length)
+		{
+			final note:Note = activeList[readIndex++];
+			if (note != null)
+			{
+				if (writeIndex != readIndex - 1) activeList[writeIndex] = note;
+				note.activeListIndex = writeIndex;
+				writeIndex++;
+			}
+		}
+		activeList.resize(writeIndex);
+		if (isSustain) activeSustainChartTombstones = 0;
+		else activeChartTombstones = 0;
+	}
+
 	private function unregisterActiveChartNote(note:Note):Void
 	{
-		var activeList:Array<Note> = note.isSustainNote ? activeSustainChartNotes : activeChartNotes;
+		var isSustainList:Bool = note.isSustainNote;
+		var activeList:Array<Note> = isSustainList ? activeSustainChartNotes : activeChartNotes;
 		var index:Int = note.activeListIndex;
 		if (index < 0) return;
 
-		// Normal removal is O(1). Recover safely if an external script changed
-		// the note's sustain type or otherwise invalidated its cached index.
+		// Keep stable holes instead of swap-removing. This preserves the original
+		// note processing order for chords; holes are compacted in occasional linear passes.
 		if (index >= activeList.length || activeList[index] != note)
 		{
 			index = activeList.indexOf(note);
 			if (index < 0)
 			{
-				// The note may have changed from tap to sustain (or vice versa)
-				// after registration. Search the other compact list before giving up.
-				activeList = note.isSustainNote ? activeChartNotes : activeSustainChartNotes;
+				// Recover if a script changed the note between tap and sustain groups.
+				isSustainList = !isSustainList;
+				activeList = isSustainList ? activeSustainChartNotes : activeChartNotes;
 				index = activeList.indexOf(note);
 				if (index < 0)
 				{
@@ -6049,13 +6114,20 @@ class PlayState extends MusicBeatState
 			}
 		}
 
-		final last:Note = activeList.pop();
-		if (index < activeList.length)
-		{
-			activeList[index] = last;
-			last.activeListIndex = index;
-		}
+		activeList[index] = null;
 		note.activeListIndex = -1;
+		if (isSustainList)
+		{
+			activeSustainChartTombstones++;
+			if (activeSustainChartTombstones >= 64 && activeSustainChartTombstones * 4 >= activeList.length)
+				compactActiveChartList(activeList, true);
+		}
+		else
+		{
+			activeChartTombstones++;
+			if (activeChartTombstones >= 64 && activeChartTombstones * 4 >= activeList.length)
+				compactActiveChartList(activeList, false);
+		}
 	}
 
 	private inline function recycleChartNote(isSustain:Bool):Note
