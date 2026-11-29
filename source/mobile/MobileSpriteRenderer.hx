@@ -17,6 +17,14 @@ import flixel.graphics.frames.FlxFrame.FlxFrameType;
 @:access(flixel.FlxSprite)
 class MobileSpriteRenderer
 {
+	// Scene membership is usually stable for an entire song. Cache the exact
+	// base-FlxSprite classification so Type.getClass isn't repeated every draw.
+	// References are checked per slot, so add/remove/reorder operations refresh
+	// only the entries that actually changed.
+	private static var cachedSceneMemberArray:Dynamic = null;
+	private static var cachedSceneMemberRefs:Array<FlxBasic> = [];
+	private static var cachedSceneSpriteFlags:Array<Bool> = [];
+
 	public static function drawMembers<T:FlxBasic>(
 		members:Array<T>,
 		groupCameras:Array<FlxCamera>,
@@ -24,6 +32,8 @@ class MobileSpriteRenderer
 	):Void
 	{
 		if (members == null) return;
+
+		refreshSceneTypeCache(members);
 
 		final oldDefaultCameras:Array<FlxCamera> = FlxCamera._defaultCameras;
 		if (groupCameras != null)
@@ -34,22 +44,59 @@ class MobileSpriteRenderer
 		var i:Int = 0;
 		while (i < drawLength)
 		{
-			final basic:FlxBasic = members[i++];
-			if (basic == null) continue;
+			final memberIndex:Int = i++;
+			final basic:FlxBasic = members[memberIndex];
+			if (basic == null || !basic.exists || !basic.visible) continue;
 
 			// Only the exact base FlxSprite is safe to draw through the shared
-			// primitive path. SpriteGroups, FlxBars and custom sprites can
-			// override draw(); let those classes keep their own rendering logic.
-			if (Type.getClass(basic) == FlxSprite)
-			{
-				if (basic.exists && basic.visible)
-					drawSpriteVisible(cast basic, inheritedCameras);
-			}
-			else if (basic.exists && basic.visible)
+			// primitive path. Cached flags preserve the virtual draw path for
+			// SpriteGroups, FlxBars and custom subclasses.
+			if (cachedSceneSpriteFlags[memberIndex])
+				drawSpriteVisible(cast basic, inheritedCameras);
+			else
 				basic.draw();
 		}
 
 		FlxCamera._defaultCameras = oldDefaultCameras;
+	}
+
+	/** Refresh cached scene member types only when the array or a slot changes. */
+	private static function refreshSceneTypeCache<T:FlxBasic>(members:Array<T>):Void
+	{
+		final memberCount:Int = members.length;
+		if (cachedSceneMemberArray != members)
+		{
+			cachedSceneMemberArray = members;
+			cachedSceneMemberRefs.resize(memberCount);
+			cachedSceneSpriteFlags.resize(memberCount);
+			var i:Int = 0;
+			while (i < memberCount)
+			{
+				final basic:FlxBasic = cast members[i];
+				cachedSceneMemberRefs[i] = basic;
+				cachedSceneSpriteFlags[i] = basic != null && Type.getClass(basic) == FlxSprite;
+				i++;
+			}
+			return;
+		}
+
+		if (cachedSceneMemberRefs.length != memberCount)
+		{
+			cachedSceneMemberRefs.resize(memberCount);
+			cachedSceneSpriteFlags.resize(memberCount);
+		}
+
+		var i:Int = 0;
+		while (i < memberCount)
+		{
+			final basic:FlxBasic = cast members[i];
+			if (cachedSceneMemberRefs[i] != basic)
+			{
+				cachedSceneMemberRefs[i] = basic;
+				cachedSceneSpriteFlags[i] = basic != null && Type.getClass(basic) == FlxSprite;
+			}
+			i++;
+		}
 	}
 
 	/** Direct typed path for Note arrays: no per-note downcast or virtual draw dispatch. */
