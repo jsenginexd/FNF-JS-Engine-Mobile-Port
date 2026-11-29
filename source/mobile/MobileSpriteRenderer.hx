@@ -33,14 +33,15 @@ class MobileSpriteRenderer
 	{
 		if (members == null) return;
 
-		refreshSceneTypeCache(members);
+		final drawLength:Int = memberCount < 0 ? members.length : Std.int(Math.min(memberCount, members.length));
+		if (drawLength <= 0) return;
+		refreshSceneTypeCache(members, drawLength);
 
 		final oldDefaultCameras:Array<FlxCamera> = FlxCamera._defaultCameras;
 		if (groupCameras != null)
 			FlxCamera._defaultCameras = groupCameras;
 
 		final inheritedCameras:Array<FlxCamera> = FlxCamera._defaultCameras;
-		final drawLength:Int = memberCount < 0 ? members.length : Std.int(Math.min(memberCount, members.length));
 		var i:Int = 0;
 		while (i < drawLength)
 		{
@@ -61,9 +62,8 @@ class MobileSpriteRenderer
 	}
 
 	/** Refresh cached scene member types only when the array or a slot changes. */
-	private static function refreshSceneTypeCache<T:FlxBasic>(members:Array<T>):Void
+	private static function refreshSceneTypeCache<T:FlxBasic>(members:Array<T>, memberCount:Int):Void
 	{
-		final memberCount:Int = members.length;
 		if (cachedSceneMemberArray != members)
 		{
 			cachedSceneMemberArray = members;
