@@ -99,6 +99,14 @@ class MobileSpriteRenderer
 		}
 	}
 
+	/** Release references to a finished PlayState so cached scene objects can be collected. */
+	public static function clearSceneTypeCache():Void
+	{
+		cachedSceneMemberArray = null;
+		cachedSceneMemberRefs.resize(0);
+		cachedSceneSpriteFlags.resize(0);
+	}
+
 	/** Direct typed path for Note arrays: no per-note downcast or virtual draw dispatch. */
 	public static function drawSprites<T:FlxSprite>(
 		members:Array<T>,
