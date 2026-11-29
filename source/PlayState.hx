@@ -5253,11 +5253,22 @@ class PlayState extends MusicBeatState
 		var firstNote:Note = null;
 		var secondNote:Note = null;
 		var hitCount:Int = 0;
+		// Mobile can scan the compact live list instead of every pooled object.
+		#if mobile
+		#if LUA_ALLOWED
+		final hitCandidates:Array<Note> = luaArray.length > 0 ? notes.members : activeChartNotes;
+		#else
+		final hitCandidates:Array<Note> = activeChartNotes;
+		#end
+		#else
+		final hitCandidates:Array<Note> = notes.members;
+		#end
+
 		// A blocked lane or active bot-energy input makes every candidate invalid.
 		// Check it once instead of repeating the same branch for every active note.
 		if (!usingBotEnergy && !strumsBlocked[key])
 		{
-			for (candidate in notes.members)
+			for (candidate in hitCandidates)
 			{
 				if (candidate == null || !candidate.exists || candidate.noteData != key ||
 					!candidate.canBeHit || !candidate.mustPress || candidate.tooLate || candidate.wasGoodHit ||
@@ -5733,13 +5744,29 @@ class PlayState extends MusicBeatState
 		final sustainRenderer:mobile.MobileNoteRenderGroup = cast sustainNotes;
 		if (noteRenderer.useCompactRendering != useCompactNoteDraw)
 		{
+			if (!useCompactNoteDraw)
+			{
+				// A modchart just became active: restore Flixel's expected group order
+				// before switching back to its compatibility renderer.
+				final order:Int = ClientPrefs.downScroll ? FlxSort.ASCENDING : FlxSort.DESCENDING;
+				if (notes.length > 0) bucketSortNotes(notes, order);
+				if (sustainNotes.length > 0) bucketSortNotes(sustainNotes, order);
+			}
 			noteRenderer.useCompactRendering = useCompactNoteDraw;
-			if (useCompactNoteDraw) noteRenderer.rebuildRenderMembers(notes.members);
+			if (useCompactNoteDraw)
+			{
+				compactActiveChartList(activeChartNotes, false);
+				noteRenderer.rebuildRenderMembers(activeChartNotes);
+			}
 		}
 		if (sustainRenderer.useCompactRendering != useCompactNoteDraw)
 		{
 			sustainRenderer.useCompactRendering = useCompactNoteDraw;
-			if (useCompactNoteDraw) sustainRenderer.rebuildRenderMembers(sustainNotes.members);
+			if (useCompactNoteDraw)
+			{
+				compactActiveChartList(activeSustainChartNotes, true);
+				sustainRenderer.rebuildRenderMembers(activeSustainChartNotes);
+			}
 		}
 		#end
 
@@ -5958,6 +5985,36 @@ class PlayState extends MusicBeatState
 
 	private function bucketSortNotes(group:FlxTypedGroup<Note>, order:Int):Void
 	{
+		#if mobile
+		var compactActiveOrder:Bool = true;
+		#if LUA_ALLOWED
+		if (luaArray.length > 0) compactActiveOrder = false;
+		#end
+		if (compactActiveOrder)
+		{
+			final isSustain:Bool = group == sustainNotes;
+			final activeList:Array<Note> = isSustain ? activeSustainChartNotes : activeChartNotes;
+			compactActiveChartList(activeList, isSustain);
+			if (activeList.length > 1)
+			{
+				// Sort only live notes. The Flixel group also contains every pooled
+				// sprite ever allocated, so sorting it repeatedly wastes CPU on dead slots.
+				activeList.sort(function(a:Note, b:Note):Int
+				{
+					return ClientPrefs.overlayNotes
+						? sortByYThenLane(order, a, b)
+						: sortByLaneThenY(order, a, b);
+				});
+			}
+			if (Std.isOfType(group, mobile.MobileNoteRenderGroup))
+			{
+				final renderer:mobile.MobileNoteRenderGroup = cast group;
+				renderer.rebuildRenderMembers(activeList);
+			}
+			return;
+		}
+		#end
+
 		// Keep the normal lane-batched path as the fast default. Overlay mode
 		// deliberately prioritizes visual depth across lanes instead.
 		if (ClientPrefs.overlayNotes)
