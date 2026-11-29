@@ -7197,6 +7197,10 @@ class PlayState extends MusicBeatState
 		Note.globalRgbShaders = [];
 		backend.NoteTypesConfig.clearNoteTypesData();
 
+		#if mobile
+		mobile.MobileSpriteRenderer.clearSceneTypeCache();
+		#end
+
 		if (motionBlurShaderAttached && camGame != null && motionBlurShader != null)
 			camGame.removeShader(motionBlurShader);
 		motionBlurShaderAttached = false;
