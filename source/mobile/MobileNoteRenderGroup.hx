@@ -21,15 +21,9 @@ class MobileNoteRenderGroup extends FlxTypedGroup<Note>
 
 	public function rebuildRenderMembers(source:Array<Note>):Void
 	{
-		cachedRenderMembers.resize(0);
-		final sourceLength:Int = source.length;
-		var i:Int = 0;
-		while (i < sourceLength)
-		{
-			final note:Note = source[i++];
-			if (note != null && note.exists)
-				cachedRenderMembers.push(note);
-		}
+		// The live-note list already tracks spawn, removal and sort order.
+		// Share it directly instead of copying every Note reference into a second array.
+		cachedRenderMembers = source;
 	}
 
 	override public function draw():Void
