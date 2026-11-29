@@ -838,8 +838,23 @@ class Paths
       #end
       try
       {
-        final header:Bytes = File.getBytes(file).sub(0, 4);
-        if (header.toString() != "OggS" && file != null)
+        // Validate only the OGG signature. Reading the entire audio file just
+        // to inspect four bytes duplicated a potentially large disk read before
+        // Sound.fromFile opened the same file again.
+        var headerInput = File.read(file, true);
+        var header:String = null;
+        try
+        {
+          header = headerInput.readString(4);
+        }
+        catch (readError:Dynamic)
+        {
+          headerInput.close();
+          throw readError;
+        }
+        headerInput.close();
+
+        if (header != "OggS" && file != null)
         {
           throw 'The file "$file" is not a valid OGG file (missing OggS header). It may have been renamed from another format like MP3.';
         }
