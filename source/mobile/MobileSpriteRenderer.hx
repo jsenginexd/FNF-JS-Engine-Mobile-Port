@@ -43,7 +43,7 @@ class MobileSpriteRenderer
 			if (Type.getClass(basic) == FlxSprite)
 			{
 				if (basic.exists && basic.visible)
-					drawSprite(cast basic, inheritedCameras);
+					drawSpriteVisible(cast basic, inheritedCameras);
 			}
 			else if (basic.exists && basic.visible)
 				basic.draw();
@@ -72,17 +72,26 @@ class MobileSpriteRenderer
 		{
 			final sprite:FlxSprite = members[i++];
 			if (sprite != null && sprite.exists && sprite.visible)
-				drawSprite(sprite, inheritedCameras);
+				drawSpriteVisible(sprite, inheritedCameras);
 		}
 
 		FlxCamera._defaultCameras = oldDefaultCameras;
 	}
 
-	/** Draw one sprite through Flixel's original frame and GPU batching methods. */
-	public static function drawSprite(sprite:FlxSprite, inheritedCameras:Array<FlxCamera>):Void
+	/** Checked entry point for callers that do not already test visibility. */
+	public static inline function drawSprite(sprite:FlxSprite, inheritedCameras:Array<FlxCamera>):Void
 	{
 		if (sprite == null || !sprite.exists || !sprite.visible) return;
+		drawSpriteVisible(sprite, inheritedCameras);
+	}
 
+	/**
+	 * Draw an already-visible sprite through Flixel's frame and GPU batching
+	 * methods. The typed note loop can use this directly after one visibility
+	 * check, avoiding duplicate per-note branches.
+	 */
+	private static inline function drawSpriteVisible(sprite:FlxSprite, inheritedCameras:Array<FlxCamera>):Void
+	{
 		#if FLX_DEBUG
 		sprite.draw();
 		#else
