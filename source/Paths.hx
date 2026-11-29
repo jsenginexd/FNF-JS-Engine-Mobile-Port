@@ -205,7 +205,7 @@ class Paths
   }
 
   /// haya I love you for the base cache dump I took to the max
-  public static function clearUnusedMemory()
+  public static function clearUnusedMemory(?compactHeap:Bool = true)
   {
     // clear non local assets in the tracked assets list
     for (key in currentTrackedAssets.keys())
@@ -217,16 +217,22 @@ class Paths
         currentTrackedAssets.remove(key); // and remove the key from local cache map
       }
     }
-    // run the garbage collector for good measure lmfao
-    compress();
-    gc(true);
+    // Full compaction is useful during idle/menu cleanup, but stalls level entry.
+    // Mobile callers can keep this incremental and compact later when safe.
+    if (compactHeap)
+    {
+      compress();
+      gc(true);
+    }
+    else
+      gc(false);
   }
 
   // define the locally tracked assets
   public static var localTrackedAssets:Array<String> = [];
 
   @:access(flixel.system.frontEnds.BitmapFrontEnd._cache)
-  public static function clearStoredMemory(?cleanUnused:Bool = false)
+  public static function clearStoredMemory(?cleanUnused:Bool = false, ?compactHeap:Bool = true)
   {
     // clear anything not in the tracked assets list
     for (key in FlxG.bitmap._cache.keys())
@@ -246,8 +252,13 @@ class Paths
     // flags everything to be cleared out next unused memory clear
     localTrackedAssets = [];
     #if !html5 openfl.Assets.cache.clear("songs"); #end
-    gc(true);
-    compress();
+    if (compactHeap)
+    {
+      gc(true);
+      compress();
+    }
+    else
+      gc(false);
   }
 
   inline static function destroyGraphic(graphic:FlxGraphic)

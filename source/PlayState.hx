@@ -481,10 +481,15 @@ class PlayState extends MusicBeatState
 			hitsoundImageToLoad = File.getContent(Paths.modFolders('sounds/hitsounds/' + ClientPrefs.hitsoundType.toLowerCase() + '.txt'));
 
 		inline cpp.vm.Gc.enable(ClientPrefs.enableGC || ffmpegMode && !ClientPrefs.noRenderGC); //lagspike prevention
+		#if mobile
+		// The cache dump already releases unused GPU graphics. Avoid forcing a
+		// major GC + heap compaction before every song; it stalls level entry.
+		Paths.clearStoredMemory(false, false);
+		#else
 		inline Paths.clearStoredMemory();
-
 		#if sys
 		System.gc();
+		#end
 		#end
 
 		// for lua
@@ -1538,7 +1543,12 @@ class PlayState extends MusicBeatState
 		stagesFunc(function(stage:BaseStage) stage.createPost());
 
 		super.create();
+		#if mobile
+		// Release unused graphics now, but leave expensive heap compaction to idle/menu time.
+		Paths.clearUnusedMemory(false);
+		#else
 		Paths.clearUnusedMemory();
+		#end
 
 		startingTime = haxe.Timer.stamp();
 	}
@@ -3750,8 +3760,8 @@ class PlayState extends MusicBeatState
 						if (noteSortFrame >= sortInterval)
 						{
 							noteSortFrame = 0;
-							if (noteLength > 1) bucketSortNotes(notes, sortOrder);
-							if (sustainLength > 1) bucketSortNotes(sustainNotes, sortOrder);
+							if (noteLength > 0) bucketSortNotes(notes, sortOrder);
+							if (sustainLength > 0) bucketSortNotes(sustainNotes, sortOrder);
 							noteSortDirty = false;
 						}
 					}
@@ -3765,8 +3775,8 @@ class PlayState extends MusicBeatState
 						noteSortFrame++;
 						if (noteSortFrame >= sortInterval)
 						{
-							if (noteLength > 1) bucketSortNotes(notes, sortOrder);
-							if (sustainLength > 1) bucketSortNotes(sustainNotes, sortOrder);
+							if (noteLength > 0) bucketSortNotes(notes, sortOrder);
+							if (sustainLength > 0) bucketSortNotes(sustainNotes, sortOrder);
 							noteSortDirty = false;
 							noteSortFrame = 0;
 						}
@@ -5690,6 +5700,25 @@ class PlayState extends MusicBeatState
 
 	override function draw():Void
 	{
+		#if mobile
+		var useCompactNoteDraw:Bool = true;
+		#if LUA_ALLOWED
+		if (luaArray.length > 0) useCompactNoteDraw = false;
+		#end
+		final noteRenderer:mobile.MobileNoteRenderGroup = cast notes;
+		final sustainRenderer:mobile.MobileNoteRenderGroup = cast sustainNotes;
+		if (noteRenderer.useCompactRendering != useCompactNoteDraw)
+		{
+			noteRenderer.useCompactRendering = useCompactNoteDraw;
+			if (useCompactNoteDraw) noteRenderer.rebuildRenderMembers(notes.members);
+		}
+		if (sustainRenderer.useCompactRendering != useCompactNoteDraw)
+		{
+			sustainRenderer.useCompactRendering = useCompactNoteDraw;
+			if (useCompactNoteDraw) sustainRenderer.rebuildRenderMembers(sustainNotes.members);
+		}
+		#end
+
 		if (ClientPrefs.showRendered)
 		{
 			final t:Float = haxe.Timer.stamp();
@@ -5872,6 +5901,17 @@ class PlayState extends MusicBeatState
 		}
 	}
 
+	#if mobile
+	private inline function refreshMobileNoteRenderer(group:FlxTypedGroup<Note>):Void
+	{
+		if (Std.isOfType(group, mobile.MobileNoteRenderGroup))
+		{
+			final renderer:mobile.MobileNoteRenderGroup = cast group;
+			renderer.rebuildRenderMembers(group.members);
+		}
+	}
+	#end
+
 	private function bucketSortNotes(group:FlxTypedGroup<Note>, order:Int):Void
 	{
 		// Keep the normal lane-batched path as the fast default. Overlay mode
@@ -5879,12 +5919,21 @@ class PlayState extends MusicBeatState
 		if (ClientPrefs.overlayNotes)
 		{
 			group.sort(sortByYThenLane, order);
+			#if mobile
+			refreshMobileNoteRenderer(group);
+			#end
 			return;
 		}
 
 		final members:Array<Note> = group.members;
 		final length:Int = members.length;
-		if (length < 2) return;
+		if (length < 2)
+		{
+			#if mobile
+			refreshMobileNoteRenderer(group);
+			#end
+			return;
+		}
 
 		final buckets:Array<Array<Note>> = noteSortBuckets;
 		var bucketIndex:Int = 0;
@@ -5908,6 +5957,9 @@ class PlayState extends MusicBeatState
 				if (lane < 0 || lane >= buckets.length)
 				{
 					insertionSortNotes(group, order);
+					#if mobile
+					refreshMobileNoteRenderer(group);
+					#end
 					return;
 				}
 				buckets[lane].push(note);
@@ -5934,6 +5986,9 @@ class PlayState extends MusicBeatState
 			members[outputIndex++] = null;
 			nullCount--;
 		}
+		#if mobile
+		refreshMobileNoteRenderer(group);
+		#end
 	}
 
 	var batchSkips:Bool = false;
