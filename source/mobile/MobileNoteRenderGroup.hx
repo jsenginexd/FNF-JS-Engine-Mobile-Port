@@ -24,33 +24,11 @@ class MobileNoteRenderGroup extends FlxTypedGroup<Note>
 	/** Script/modchart compatibility can fall back to Flixel's live group draw. */
 	public var useCompactRendering:Bool = true;
 
-	private static var renderSortOrder:Int = FlxSort.DESCENDING;
-
-	private static function sortOverlayRenderNotes(a:Note, b:Note):Int
-	{
-		if (a == null) return b == null ? 0 : 1;
-		if (b == null) return -1;
-
-		final bucketSize:Float = mobile.MobileOptimization.NOTE_RENDER_DEPTH_BUCKET;
-		final bucketA:Float = Math.floor(a.y / bucketSize);
-		final bucketB:Float = Math.floor(b.y / bucketSize);
-		if (bucketA != bucketB)
-		{
-			if (renderSortOrder == FlxSort.ASCENDING) return bucketA < bucketB ? -1 : 1;
-			return bucketA > bucketB ? -1 : 1;
-		}
-		if (a.noteData != b.noteData) return a.noteData < b.noteData ? -1 : 1;
-		final yOrder:Int = FlxSort.byValues(renderSortOrder, a.y, b.y);
-		if (yOrder != 0) return yOrder;
-		final sideA:Int = a.mustPress ? 1 : 0;
-		final sideB:Int = b.mustPress ? 1 : 0;
-		return sideA < sideB ? -1 : (sideA > sideB ? 1 : 0);
-	}
 
 	/**
-	 * Copy the gameplay-ordered active list into a dedicated draw list.
-	 * Only this draw list may use depth-band palette batching, so note-hit and
-	 * update callback ordering stays identical to the original engine.
+	 * Copy the already-sorted gameplay list into a dedicated draw list.
+	 * Keep the exact source order: regrouping near-depth notes by lane or shader
+	 * can visibly change overlap and make dense note stacks look uneven.
 	 */
 	public function rebuildRenderMembers(source:Array<Note>, order:Int = FlxSort.DESCENDING):Void
 	{
@@ -59,22 +37,7 @@ class MobileNoteRenderGroup extends FlxTypedGroup<Note>
 			if (note != null && note.exists)
 				cachedRenderMembers.push(note);
 
-		renderSortOrder = order;
-		var batchByPalette:Bool = ClientPrefs.overlayNotes && ClientPrefs.enableColorShader &&
-			ClientPrefs.noteColorStyle == 'Normal';
-		if (batchByPalette)
-		{
-			for (note in cachedRenderMembers)
-			{
-				if (note.noteType != null && note.noteType.length > 0)
-				{
-					batchByPalette = false;
-					break;
-				}
-			}
-		}
-		if (batchByPalette && cachedRenderMembers.length > 1)
-			cachedRenderMembers.sort(sortOverlayRenderNotes);
+
 	}
 
 	override public function draw():Void
