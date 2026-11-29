@@ -1,5 +1,7 @@
 package mobile;
 
+import flixel.FlxCamera;
+import flixel.graphics.frames.FlxFrame.FlxFrameType;
 import flixel.group.FlxGroup.FlxTypedGroup;
 
 /**
@@ -11,7 +13,9 @@ import flixel.group.FlxGroup.FlxTypedGroup;
  * uses FlxSprite's existing frame, camera, transform and shader draw routines
  * while bypassing per-note group/camera dispatch overhead.
  */
+@:access(flixel.FlxBasic)
 @:access(flixel.FlxCamera)
+@:access(flixel.FlxSprite)
 class MobileNoteRenderGroup extends FlxTypedGroup<Note>
 {
 	private var cachedRenderMembers:Array<Note> = [];
@@ -34,20 +38,44 @@ class MobileNoteRenderGroup extends FlxTypedGroup<Note>
 			return;
 		}
 
-		// Match FlxTypedGroup.draw() camera routing while avoiding its pooled-member scan.
-		final oldDefaultCameras = flixel.FlxCamera._defaultCameras;
-		if (cameras != null)
-			flixel.FlxCamera._defaultCameras = cameras;
+		// Match FlxTypedGroup camera routing without scanning pooled members.
+		final oldDefaultCameras:Array<FlxCamera> = FlxCamera._defaultCameras;
+		final groupCameras:Array<FlxCamera> = cameras;
+		if (groupCameras != null)
+			FlxCamera._defaultCameras = groupCameras;
+		final inheritedCameras:Array<FlxCamera> = FlxCamera._defaultCameras;
 
 		final renderLength:Int = cachedRenderMembers.length;
 		var i:Int = 0;
 		while (i < renderLength)
 		{
 			final note:Note = cachedRenderMembers[i++];
-			if (note != null && note.exists && note.visible)
-				note.draw();
+			if (note == null || !note.exists || !note.visible) continue;
+
+			#if FLX_DEBUG
+			note.draw();
+			#else
+			// Match FlxSprite.draw() while avoiding a camera-array lookup and a
+			// virtual draw dispatch for every chart note.
+			note.checkEmptyFrame();
+			if (note.alpha == 0 || note._frame.type == FlxFrameType.EMPTY) continue;
+			if (note.dirty) note.calcFrame(note.useFramePixels);
+
+			final noteCameras:Array<FlxCamera> = note._cameras == null ? inheritedCameras : note._cameras;
+			final cameraLength:Int = noteCameras == null ? 0 : noteCameras.length;
+			var cameraIndex:Int = 0;
+			while (cameraIndex < cameraLength)
+			{
+				final camera:FlxCamera = noteCameras[cameraIndex++];
+				if (camera == null || !camera.visible || !camera.exists || !note.isOnScreen(camera)) continue;
+				if (note.isSimpleRender(camera))
+					note.drawSimple(camera);
+				else
+					note.drawComplex(camera);
+			}
+			#end
 		}
 
-		flixel.FlxCamera._defaultCameras = oldDefaultCameras;
+		FlxCamera._defaultCameras = oldDefaultCameras;
 	}
 }

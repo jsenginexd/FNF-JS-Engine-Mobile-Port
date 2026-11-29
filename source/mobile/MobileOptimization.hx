@@ -137,6 +137,12 @@ class MobileOptimization
 	public static inline var SUSTAIN_TEXTURE_OVERLAP:Float = 1.25;
 
 	/**
+	 * Mobile overlay sorting groups near-identical depths to reduce RGB shader
+	 * changes between lane atlases. Two pixels limits visual ordering drift.
+	 */
+	public static inline var NOTE_RENDER_DEPTH_BUCKET:Float = 2.0;
+
+	/**
 	 * Use compact mobile note iteration only when script hooks cannot observe
 	 * skipped group updates. Lua/modchart paths must keep the compatibility path.
 	 */

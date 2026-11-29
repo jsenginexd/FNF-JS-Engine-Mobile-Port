@@ -5953,6 +5953,47 @@ class PlayState extends MusicBeatState
 	}
 
 	#if mobile
+	private static var mobileNoteSortOrder:Int = FlxSort.DESCENDING;
+	private static var mobileNoteBatchByColor:Bool = false;
+
+	/**
+	 * Keep depth ordering exact except for tiny bands of ordinary Normal RGB
+	 * notes. Those notes share a shader by noteData, so grouping close depths by
+	 * palette reduces renderer batch changes without reordering notes farther
+	 * apart or special note types.
+	 */
+	private static function sortMobileActiveNotes(a:Note, b:Note):Int
+	{
+		if (a == null) return b == null ? 0 : 1;
+		if (b == null) return -1;
+
+		if (!ClientPrefs.overlayNotes)
+			return sortByLaneThenY(mobileNoteSortOrder, a, b);
+
+		if (!mobileNoteBatchByColor)
+			return sortByYThenLane(mobileNoteSortOrder, a, b);
+
+		final bucketSize:Float = mobile.MobileOptimization.NOTE_RENDER_DEPTH_BUCKET;
+		final bucketA:Float = Math.floor(a.y / bucketSize);
+		final bucketB:Float = Math.floor(b.y / bucketSize);
+		if (bucketA != bucketB)
+		{
+			if (mobileNoteSortOrder == FlxSort.ASCENDING)
+				return bucketA < bucketB ? -1 : 1;
+			return bucketA > bucketB ? -1 : 1;
+		}
+
+		// Normal RGB palettes are shared by noteData, not by player/opponent side.
+		if (a.noteData != b.noteData)
+			return a.noteData < b.noteData ? -1 : 1;
+
+		final yOrder:Int = FlxSort.byValues(mobileNoteSortOrder, a.y, b.y);
+		if (yOrder != 0) return yOrder;
+		final sideA:Int = a.mustPress ? 1 : 0;
+		final sideB:Int = b.mustPress ? 1 : 0;
+		return sideA < sideB ? -1 : (sideA > sideB ? 1 : 0);
+	}
+
 	private inline function refreshMobileNoteRenderer(group:FlxTypedGroup<Note>):Void
 	{
 		final isSustain:Bool = group == sustainNotes;
@@ -5997,14 +6038,26 @@ class PlayState extends MusicBeatState
 			compactActiveChartList(activeList, isSustain);
 			if (activeList.length > 1)
 			{
-				// Sort only live notes. The Flixel group also contains every pooled
-				// sprite ever allocated, so sorting it repeatedly wastes CPU on dead slots.
-				activeList.sort(function(a:Note, b:Note):Int
+				// Batch by palette only for ordinary shared Normal RGB shaders.
+				// Special/custom note types retain the exact depth-order fallback.
+				mobileNoteSortOrder = order;
+				mobileNoteBatchByColor = ClientPrefs.overlayNotes && ClientPrefs.enableColorShader &&
+					ClientPrefs.noteColorStyle == 'Normal';
+				if (mobileNoteBatchByColor)
 				{
-					return ClientPrefs.overlayNotes
-						? sortByYThenLane(order, a, b)
-						: sortByLaneThenY(order, a, b);
-				});
+					for (note in activeList)
+					{
+						if (note.noteType != null && note.noteType.length > 0)
+						{
+							mobileNoteBatchByColor = false;
+							break;
+						}
+					}
+				}
+
+				// Sort only live notes, not dead slots kept in Flixel's pool.
+				activeList.sort(sortMobileActiveNotes);
+
 				// Sorting changes array positions, so refresh O(1) removal indices.
 				var sortedIndex:Int = 0;
 				while (sortedIndex < activeList.length)
