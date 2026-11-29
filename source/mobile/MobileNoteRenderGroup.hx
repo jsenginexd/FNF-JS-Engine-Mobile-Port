@@ -16,13 +16,16 @@ class MobileNoteRenderGroup extends FlxTypedGroup<Note>
 	/** Script/modchart compatibility can fall back to Flixel's live group draw. */
 	public var useCompactRendering:Bool = false;
 
-	/** Copy the active gameplay order into the renderer's reusable draw list. */
+	/**
+	 * Keep a direct reference to the live gameplay list instead of copying every
+	 * active note into a second array. The source list is stable for the lifetime
+	 * of PlayState; drawSprites already skips null, dead and invisible entries.
+	 * This preserves exact order and overlapping notes while avoiding a full
+	 * O(n) copy and duplicate references whenever the chart is re-sorted.
+	 */
 	public function rebuildRenderMembers(source:Array<Note>, order:Int = 0):Void
 	{
-		cachedRenderMembers.resize(0);
-		for (note in source)
-			if (note != null && note.exists)
-				cachedRenderMembers.push(note);
+		cachedRenderMembers = source == null ? [] : source;
 	}
 
 	override public function draw():Void
