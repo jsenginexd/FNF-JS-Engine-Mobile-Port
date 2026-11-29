@@ -33,6 +33,6 @@ class MobileNoteRenderGroup extends FlxTypedGroup<Note>
 			return;
 		}
 
-		mobile.MobileSpriteRenderer.drawMembers(cachedRenderMembers, cameras);
+		mobile.MobileSpriteRenderer.drawSprites(cachedRenderMembers, cameras);
 	}
 }
