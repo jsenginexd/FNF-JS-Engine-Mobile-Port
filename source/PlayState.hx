@@ -142,6 +142,10 @@ class PlayState extends MusicBeatState
 	// Compact live lists let mobile note updates skip dead pooled sprites; Flixel groups remain for compatibility and drawing.
 	private var activeChartNotes:Array<Note> = [];
 	private var activeSustainChartNotes:Array<Note> = [];
+	#if mobile
+	// Cursor for incremental static-sprite frame preparation during level entry.
+	private var mobileLevelWarmupIndex:Int = 0;
+	#end
 	// Stable tombstones keep live-note iteration order unchanged after removals.
 	private var activeChartTombstones:Int = 0;
 	private var activeSustainChartTombstones:Int = 0;
@@ -3423,6 +3427,11 @@ class PlayState extends MusicBeatState
 		super.update(elapsed);
 
 		#if mobile
+		// Prepare a small number of static stage/scene frames while the level
+		// starts, spreading one-time frame work across updates instead of the
+		// first visible gameplay draw.
+		if (ClientPrefs.advancedMobileRenderer)
+			mobileLevelWarmupIndex = mobile.MobileSpriteRenderer.prepareStaticMembers(members, mobileLevelWarmupIndex, length, 3);
 		// Note.update normally runs through FlxTypedGroup.update. The groups are
 		// inactive on mobile to avoid that generic callback traversal; reproduce
 		// the same alive/active checks with tight indexed loops instead. Botplay's
@@ -5739,19 +5748,23 @@ class PlayState extends MusicBeatState
 
 	override function draw():Void
 	{
+		var useAdvancedMobileRenderer:Bool = false;
 		#if mobile
-		var useCompactNoteDraw:Bool = true;
+		useAdvancedMobileRenderer = ClientPrefs.advancedMobileRenderer;
 		#if LUA_ALLOWED
-		if (luaArray.length > 0) useCompactNoteDraw = false;
+		// Scripted modcharts can customise draw order and camera state. Preserve
+		// the original renderer whenever those hooks are active.
+		if (luaArray.length > 0) useAdvancedMobileRenderer = false;
 		#end
+		final useCompactNoteDraw:Bool = useAdvancedMobileRenderer;
 		final noteRenderer:mobile.MobileNoteRenderGroup = cast notes;
 		final sustainRenderer:mobile.MobileNoteRenderGroup = cast sustainNotes;
 		if (noteRenderer.useCompactRendering != useCompactNoteDraw)
 		{
 			if (!useCompactNoteDraw)
 			{
-				// A modchart just became active: restore Flixel's expected group order
-				// before switching back to its compatibility renderer.
+				// Restore the real Flixel member order before returning to the
+				// standard renderer.
 				final order:Int = ClientPrefs.downScroll ? FlxSort.ASCENDING : FlxSort.DESCENDING;
 				if (notes.length > 0) bucketSortNotes(notes, order);
 				if (sustainNotes.length > 0) bucketSortNotes(sustainNotes, order);
@@ -5779,10 +5792,27 @@ class PlayState extends MusicBeatState
 		if (ClientPrefs.showRendered)
 		{
 			final t:Float = haxe.Timer.stamp();
+			#if mobile
+			if (useAdvancedMobileRenderer)
+				mobile.MobileSpriteRenderer.drawMembers(members, cameras, length);
+			else
+				super.draw();
+			#else
 			super.draw();
+			#end
 			profDraw = (haxe.Timer.stamp() - t) * 1000;
 		}
-		else super.draw();
+		else
+		{
+			#if mobile
+			if (useAdvancedMobileRenderer)
+				mobile.MobileSpriteRenderer.drawMembers(members, cameras, length);
+			else
+				super.draw();
+			#else
+			super.draw();
+			#end
+		}
 	}
 
 	// Draw notes lane by lane (then by Y). Every lane uses its own colour shader and OpenFL starts a new draw batch each
@@ -6005,7 +6035,9 @@ class PlayState extends MusicBeatState
 	private function bucketSortNotes(group:FlxTypedGroup<Note>, order:Int):Void
 	{
 		#if mobile
-		var compactActiveOrder:Bool = true;
+		// The compact live-list order is only used by the opt-in renderer.
+		// Native fallback sorts the actual Flixel group members for compatibility.
+		var compactActiveOrder:Bool = ClientPrefs.advancedMobileRenderer;
 		#if LUA_ALLOWED
 		if (luaArray.length > 0) compactActiveOrder = false;
 		#end
@@ -6016,8 +6048,8 @@ class PlayState extends MusicBeatState
 			compactActiveChartList(activeList, isSustain);
 			if (activeList.length > 1)
 			{
-				// Keep gameplay callbacks in exact depth order; render batching sorts
-				// a separate compact snapshot so note-hit/update order never changes.
+				// Keep gameplay callbacks in depth order; the renderer copies this
+				// exact order and never regroups or removes overlapping notes.
 				mobileNoteSortOrder = order;
 				// Sort only live notes, not dead slots kept in Flixel's pool.
 				activeList.sort(sortMobileActiveNotes);
