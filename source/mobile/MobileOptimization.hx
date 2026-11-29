@@ -134,13 +134,7 @@ class MobileOptimization
 	}
 
 	/** Small overlap hides seams between independently rendered sustain pieces. */
-	public static inline var SUSTAIN_TEXTURE_OVERLAP:Float = 1.25;
-
-	/**
-	 * Mobile overlay sorting groups near-identical depths to reduce RGB shader
-	 * changes between lane atlases. Two pixels limits visual ordering drift.
-	 */
-	public static inline var NOTE_RENDER_DEPTH_BUCKET:Float = 2.0;
+	public static inline var SUSTAIN_TEXTURE_OVERLAP:Float = 1.35;
 
 	/**
 	 * Use compact mobile note iteration only when script hooks cannot observe
