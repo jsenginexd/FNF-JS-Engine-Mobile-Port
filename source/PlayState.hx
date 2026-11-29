@@ -5295,7 +5295,7 @@ class PlayState extends MusicBeatState
 		if (hitCount > 2 && ClientPrefs.ezSpam)
 		{
 			spamNotes = [];
-			for (candidate in notes.members)
+			for (candidate in hitCandidates)
 			{
 				if (candidate != null && candidate.exists && candidate.noteData == key &&
 					!usingBotEnergy && !strumsBlocked[key] && candidate.canBeHit && candidate.mustPress &&
