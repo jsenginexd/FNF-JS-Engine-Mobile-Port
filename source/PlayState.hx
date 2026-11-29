@@ -5022,6 +5022,10 @@ class PlayState extends MusicBeatState
 			}
 			sustainNotes.clear();
 		}
+		#if mobile
+		if (notes != null) (cast notes:mobile.MobileNoteRenderGroup).rebuildRenderMembers(activeChartNotes);
+		if (sustainNotes != null) (cast sustainNotes:mobile.MobileNoteRenderGroup).rebuildRenderMembers(activeSustainChartNotes);
+		#end
 		// Notes removed by a seek/loop are no longer group members. Drop their
 		// old pool entries; queued kills can safely repopulate the lists later.
 		freeNotes.resize(0);
@@ -5756,7 +5760,8 @@ class PlayState extends MusicBeatState
 			if (useCompactNoteDraw)
 			{
 				compactActiveChartList(activeChartNotes, false);
-				noteRenderer.rebuildRenderMembers(activeChartNotes);
+				final renderOrder:Int = ClientPrefs.downScroll ? FlxSort.ASCENDING : FlxSort.DESCENDING;
+				noteRenderer.rebuildRenderMembers(activeChartNotes, renderOrder);
 			}
 		}
 		if (sustainRenderer.useCompactRendering != useCompactNoteDraw)
@@ -5765,7 +5770,8 @@ class PlayState extends MusicBeatState
 			if (useCompactNoteDraw)
 			{
 				compactActiveChartList(activeSustainChartNotes, true);
-				sustainRenderer.rebuildRenderMembers(activeSustainChartNotes);
+				final renderOrder:Int = ClientPrefs.downScroll ? FlxSort.ASCENDING : FlxSort.DESCENDING;
+				sustainRenderer.rebuildRenderMembers(activeSustainChartNotes, renderOrder);
 			}
 		}
 		#end
@@ -5954,47 +5960,19 @@ class PlayState extends MusicBeatState
 
 	#if mobile
 	private static var mobileNoteSortOrder:Int = FlxSort.DESCENDING;
-	private static var mobileNoteBatchByColor:Bool = false;
 
-	/**
-	 * Keep depth ordering exact except for tiny bands of ordinary Normal RGB
-	 * notes. Those notes share a shader by noteData, so grouping close depths by
-	 * palette reduces renderer batch changes without reordering notes farther
-	 * apart or special note types.
-	 */
+	// Gameplay/update iteration keeps Flixel's exact note order. Only the
+	// renderer makes the optional tiny-band palette grouping on its own copy.
 	private static function sortMobileActiveNotes(a:Note, b:Note):Int
 	{
 		if (a == null) return b == null ? 0 : 1;
 		if (b == null) return -1;
-
-		if (!ClientPrefs.overlayNotes)
-			return sortByLaneThenY(mobileNoteSortOrder, a, b);
-
-		if (!mobileNoteBatchByColor)
-			return sortByYThenLane(mobileNoteSortOrder, a, b);
-
-		final bucketSize:Float = mobile.MobileOptimization.NOTE_RENDER_DEPTH_BUCKET;
-		final bucketA:Float = Math.floor(a.y / bucketSize);
-		final bucketB:Float = Math.floor(b.y / bucketSize);
-		if (bucketA != bucketB)
-		{
-			if (mobileNoteSortOrder == FlxSort.ASCENDING)
-				return bucketA < bucketB ? -1 : 1;
-			return bucketA > bucketB ? -1 : 1;
-		}
-
-		// Normal RGB palettes are shared by noteData, not by player/opponent side.
-		if (a.noteData != b.noteData)
-			return a.noteData < b.noteData ? -1 : 1;
-
-		final yOrder:Int = FlxSort.byValues(mobileNoteSortOrder, a.y, b.y);
-		if (yOrder != 0) return yOrder;
-		final sideA:Int = a.mustPress ? 1 : 0;
-		final sideB:Int = b.mustPress ? 1 : 0;
-		return sideA < sideB ? -1 : (sideA > sideB ? 1 : 0);
+		return ClientPrefs.overlayNotes
+			? sortByYThenLane(mobileNoteSortOrder, a, b)
+			: sortByLaneThenY(mobileNoteSortOrder, a, b);
 	}
 
-	private inline function refreshMobileNoteRenderer(group:FlxTypedGroup<Note>):Void
+	private inline function refreshMobileNoteRenderer(group:FlxTypedGroup<Note>, order:Int):Void
 	{
 		final isSustain:Bool = group == sustainNotes;
 		final activeList:Array<Note> = isSustain ? activeSustainChartNotes : activeChartNotes;
@@ -6019,7 +5997,7 @@ class PlayState extends MusicBeatState
 		if (Std.isOfType(group, mobile.MobileNoteRenderGroup))
 		{
 			final renderer:mobile.MobileNoteRenderGroup = cast group;
-			renderer.rebuildRenderMembers(activeList);
+			renderer.rebuildRenderMembers(activeList, order);
 		}
 	}
 	#end
@@ -6038,23 +6016,9 @@ class PlayState extends MusicBeatState
 			compactActiveChartList(activeList, isSustain);
 			if (activeList.length > 1)
 			{
-				// Batch by palette only for ordinary shared Normal RGB shaders.
-				// Special/custom note types retain the exact depth-order fallback.
+				// Keep gameplay callbacks in exact depth order; render batching sorts
+				// a separate compact snapshot so note-hit/update order never changes.
 				mobileNoteSortOrder = order;
-				mobileNoteBatchByColor = ClientPrefs.overlayNotes && ClientPrefs.enableColorShader &&
-					ClientPrefs.noteColorStyle == 'Normal';
-				if (mobileNoteBatchByColor)
-				{
-					for (note in activeList)
-					{
-						if (note.noteType != null && note.noteType.length > 0)
-						{
-							mobileNoteBatchByColor = false;
-							break;
-						}
-					}
-				}
-
 				// Sort only live notes, not dead slots kept in Flixel's pool.
 				activeList.sort(sortMobileActiveNotes);
 
@@ -6069,7 +6033,7 @@ class PlayState extends MusicBeatState
 			if (Std.isOfType(group, mobile.MobileNoteRenderGroup))
 			{
 				final renderer:mobile.MobileNoteRenderGroup = cast group;
-				renderer.rebuildRenderMembers(activeList);
+				renderer.rebuildRenderMembers(activeList, order);
 			}
 			return;
 		}
@@ -6081,7 +6045,7 @@ class PlayState extends MusicBeatState
 		{
 			group.sort(sortByYThenLane, order);
 			#if mobile
-			refreshMobileNoteRenderer(group);
+			refreshMobileNoteRenderer(group, order);
 			#end
 			return;
 		}
@@ -6091,7 +6055,7 @@ class PlayState extends MusicBeatState
 		if (length < 2)
 		{
 			#if mobile
-			refreshMobileNoteRenderer(group);
+			refreshMobileNoteRenderer(group, order);
 			#end
 			return;
 		}
@@ -6119,7 +6083,7 @@ class PlayState extends MusicBeatState
 				{
 					insertionSortNotes(group, order);
 					#if mobile
-					refreshMobileNoteRenderer(group);
+					refreshMobileNoteRenderer(group, order);
 					#end
 					return;
 				}
@@ -6148,7 +6112,7 @@ class PlayState extends MusicBeatState
 			nullCount--;
 		}
 		#if mobile
-		refreshMobileNoteRenderer(group);
+		refreshMobileNoteRenderer(group, order);
 		#end
 	}
 

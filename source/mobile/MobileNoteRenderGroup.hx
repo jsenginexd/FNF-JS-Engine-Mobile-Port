@@ -3,6 +3,7 @@ package mobile;
 import flixel.FlxCamera;
 import flixel.graphics.frames.FlxFrame.FlxFrameType;
 import flixel.group.FlxGroup.FlxTypedGroup;
+import flixel.util.FlxSort;
 
 /**
  * Compact mobile note renderer.
@@ -23,11 +24,57 @@ class MobileNoteRenderGroup extends FlxTypedGroup<Note>
 	/** Script/modchart compatibility can fall back to Flixel's live group draw. */
 	public var useCompactRendering:Bool = true;
 
-	public function rebuildRenderMembers(source:Array<Note>):Void
+	private static var renderSortOrder:Int = FlxSort.DESCENDING;
+
+	private static function sortOverlayRenderNotes(a:Note, b:Note):Int
 	{
-		// The live-note list already tracks spawn, removal and sort order.
-		// Share it directly instead of copying every Note reference into a second array.
-		cachedRenderMembers = source;
+		if (a == null) return b == null ? 0 : 1;
+		if (b == null) return -1;
+
+		final bucketSize:Float = mobile.MobileOptimization.NOTE_RENDER_DEPTH_BUCKET;
+		final bucketA:Float = Math.floor(a.y / bucketSize);
+		final bucketB:Float = Math.floor(b.y / bucketSize);
+		if (bucketA != bucketB)
+		{
+			if (renderSortOrder == FlxSort.ASCENDING) return bucketA < bucketB ? -1 : 1;
+			return bucketA > bucketB ? -1 : 1;
+		}
+		if (a.noteData != b.noteData) return a.noteData < b.noteData ? -1 : 1;
+		final yOrder:Int = FlxSort.byValues(renderSortOrder, a.y, b.y);
+		if (yOrder != 0) return yOrder;
+		final sideA:Int = a.mustPress ? 1 : 0;
+		final sideB:Int = b.mustPress ? 1 : 0;
+		return sideA < sideB ? -1 : (sideA > sideB ? 1 : 0);
+	}
+
+	/**
+	 * Copy the gameplay-ordered active list into a dedicated draw list.
+	 * Only this draw list may use depth-band palette batching, so note-hit and
+	 * update callback ordering stays identical to the original engine.
+	 */
+	public function rebuildRenderMembers(source:Array<Note>, order:Int = FlxSort.DESCENDING):Void
+	{
+		cachedRenderMembers.resize(0);
+		for (note in source)
+			if (note != null && note.exists)
+				cachedRenderMembers.push(note);
+
+		renderSortOrder = order;
+		var batchByPalette:Bool = ClientPrefs.overlayNotes && ClientPrefs.enableColorShader &&
+			ClientPrefs.noteColorStyle == 'Normal';
+		if (batchByPalette)
+		{
+			for (note in cachedRenderMembers)
+			{
+				if (note.noteType != null && note.noteType.length > 0)
+				{
+					batchByPalette = false;
+					break;
+				}
+			}
+		}
+		if (batchByPalette && cachedRenderMembers.length > 1)
+			cachedRenderMembers.sort(sortOverlayRenderNotes);
 	}
 
 	override public function draw():Void
