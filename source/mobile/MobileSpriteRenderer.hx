@@ -67,15 +67,57 @@ class MobileSpriteRenderer
 
 		final inheritedCameras:Array<FlxCamera> = FlxCamera._defaultCameras;
 		final drawLength:Int = memberCount < 0 ? members.length : Std.int(Math.min(memberCount, members.length));
-		var i:Int = 0;
-		while (i < drawLength)
+
+		// Notes almost always inherit the same single gameplay camera. Validate
+		// that camera once for the whole group instead of repeating two camera
+		// state checks for every arrow. Per-sprite camera overrides still use the
+		// full Flixel-compatible path below.
+		if (inheritedCameras != null && inheritedCameras.length == 1)
 		{
-			final sprite:FlxSprite = members[i++];
-			if (sprite != null && sprite.exists && sprite.visible)
-				drawSpriteVisible(sprite, inheritedCameras);
+			final camera:FlxCamera = inheritedCameras[0];
+			final inheritedCameraVisible:Bool = camera != null && camera.visible && camera.exists;
+			var i:Int = 0;
+			while (i < drawLength)
+			{
+				final sprite:FlxSprite = members[i++];
+				if (sprite == null || !sprite.exists || !sprite.visible) continue;
+				if (sprite._cameras == null)
+				{
+					if (inheritedCameraVisible) drawSpriteOnCamera(sprite, camera);
+				}
+				else
+					drawSpriteVisible(sprite, inheritedCameras);
+			}
+		}
+		else
+		{
+			var i:Int = 0;
+			while (i < drawLength)
+			{
+				final sprite:FlxSprite = members[i++];
+				if (sprite != null && sprite.exists && sprite.visible)
+					drawSpriteVisible(sprite, inheritedCameras);
+			}
 		}
 
 		FlxCamera._defaultCameras = oldDefaultCameras;
+	}
+
+	/** Draw through Flixel's normal frame/shader routines after camera validation. */
+	private static inline function drawSpriteOnCamera(sprite:FlxSprite, camera:FlxCamera):Void
+	{
+		#if FLX_DEBUG
+		sprite.draw();
+		#else
+		sprite.checkEmptyFrame();
+		if (sprite.alpha == 0 || sprite._frame.type == FlxFrameType.EMPTY) return;
+		if (sprite.dirty) sprite.calcFrame(sprite.useFramePixels);
+		if (!sprite.isOnScreen(camera)) return;
+		if (sprite.isSimpleRender(camera))
+			sprite.drawSimple(camera);
+		else
+			sprite.drawComplex(camera);
+		#end
 	}
 
 	/** Checked entry point for callers that do not already test visibility. */
