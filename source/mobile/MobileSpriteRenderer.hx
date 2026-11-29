@@ -1,0 +1,109 @@
+package mobile;
+
+import flixel.FlxBasic;
+import flixel.FlxCamera;
+import flixel.FlxSprite;
+import flixel.graphics.frames.FlxFrame.FlxFrameType;
+
+/**
+ * Optional mobile scene renderer.
+ *
+ * It keeps Flixel's member order and its camera, culling, frame, blend and
+ * shader paths. Only direct FlxSprite members use the specialized draw path;
+ * nested groups and non-sprite objects keep their own draw implementations.
+ */
+@:access(flixel.FlxBasic)
+@:access(flixel.FlxCamera)
+@:access(flixel.FlxSprite)
+class MobileSpriteRenderer
+{
+	public static function drawMembers<T:FlxBasic>(
+		members:Array<T>,
+		groupCameras:Array<FlxCamera>,
+		memberCount:Int = -1
+	):Void
+	{
+		if (members == null) return;
+
+		final oldDefaultCameras:Array<FlxCamera> = FlxCamera._defaultCameras;
+		if (groupCameras != null)
+			FlxCamera._defaultCameras = groupCameras;
+
+		final inheritedCameras:Array<FlxCamera> = FlxCamera._defaultCameras;
+		final drawLength:Int = memberCount < 0 ? members.length : Std.int(Math.min(memberCount, members.length));
+		var i:Int = 0;
+		while (i < drawLength)
+		{
+			final basic:FlxBasic = members[i++];
+			if (basic == null || !basic.exists || !basic.visible) continue;
+
+			final sprite:FlxSprite = Std.downcast(basic, FlxSprite);
+			if (sprite != null)
+				drawSprite(sprite, inheritedCameras);
+			else
+				basic.draw();
+		}
+
+		FlxCamera._defaultCameras = oldDefaultCameras;
+	}
+
+	/** Draw one sprite through Flixel's original frame and GPU batching methods. */
+	public static function drawSprite(sprite:FlxSprite, inheritedCameras:Array<FlxCamera>):Void
+	{
+		if (sprite == null || !sprite.exists || !sprite.visible) return;
+
+		#if FLX_DEBUG
+		sprite.draw();
+		#else
+		sprite.checkEmptyFrame();
+		if (sprite.alpha == 0 || sprite._frame.type == FlxFrameType.EMPTY) return;
+		if (sprite.dirty) sprite.calcFrame(sprite.useFramePixels);
+
+		final spriteCameras:Array<FlxCamera> = sprite._cameras == null ? inheritedCameras : sprite._cameras;
+		final cameraLength:Int = spriteCameras == null ? 0 : spriteCameras.length;
+		var cameraIndex:Int = 0;
+		while (cameraIndex < cameraLength)
+		{
+			final camera:FlxCamera = spriteCameras[cameraIndex++];
+			if (camera == null || !camera.visible || !camera.exists || !sprite.isOnScreen(camera)) continue;
+			if (sprite.isSimpleRender(camera))
+				sprite.drawSimple(camera);
+			else
+				sprite.drawComplex(camera);
+		}
+		#end
+	}
+
+	/**
+	 * Pre-build a few static sprite frames per update during level entry.
+	 * This moves one-time frame preparation away from the first gameplay draw.
+	 * It never drops, merges, or changes the timing of a sprite.
+	 */
+	public static function prepareStaticMembers(
+		members:Array<FlxBasic>,
+		startIndex:Int,
+		memberCount:Int,
+		maxSprites:Int = 3
+	):Int
+	{
+		if (members == null || maxSprites <= 0) return startIndex;
+
+		final limit:Int = Std.int(Math.min(memberCount, members.length));
+		var index:Int = Std.int(Math.max(0, startIndex));
+		var prepared:Int = 0;
+		while (index < limit && prepared < maxSprites)
+		{
+			final basic:FlxBasic = members[index++];
+			final sprite:FlxSprite = Std.downcast(basic, FlxSprite);
+			if (sprite == null || !sprite.exists || !sprite.visible || sprite.animation == null ||
+				sprite.animation.curAnim != null || !sprite.dirty)
+				continue;
+
+			sprite.checkEmptyFrame();
+			if (sprite.alpha != 0 && sprite._frame.type != FlxFrameType.EMPTY)
+				sprite.calcFrame(sprite.useFramePixels);
+			prepared++;
+		}
+		return index;
+	}
+}
