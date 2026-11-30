@@ -177,17 +177,6 @@ class MobileSpriteRenderer
 		FlxCamera._defaultCameras = oldDefaultCameras;
 	}
 
-	/** Draw through Flixel's normal frame/shader routines after camera validation. */
-	private static inline function drawSpriteOnCamera(
-		sprite:FlxSprite,
-		camera:FlxCamera,
-		renderTile:Bool
-	):Void
-	{
-		if (camera == null || !camera.visible || !camera.exists) return;
-		drawSpriteOnCameraValidated(sprite, camera, renderTile);
-	}
-
 	/** Camera state was checked once for the whole inherited-camera note group. */
 	private static inline function drawSpriteOnCameraValidated(
 		sprite:FlxSprite,
@@ -247,7 +236,7 @@ class MobileSpriteRenderer
 		{
 			final camera:FlxCamera = spriteCameras[0];
 			if (camera != null && camera.visible && camera.exists)
-				drawSpriteOnCamera(sprite, camera, renderTile);
+				drawSpriteOnCameraValidated(sprite, camera, renderTile);
 			return;
 		}
 
@@ -256,7 +245,7 @@ class MobileSpriteRenderer
 		{
 			final camera:FlxCamera = spriteCameras[cameraIndex++];
 			if (camera == null || !camera.visible || !camera.exists) continue;
-			drawSpriteOnCamera(sprite, camera, renderTile);
+			drawSpriteOnCameraValidated(sprite, camera, renderTile);
 		}
 		#end
 	}
