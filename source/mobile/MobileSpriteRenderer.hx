@@ -144,7 +144,7 @@ class MobileSpriteRenderer
 				if (sprite._cameras == null)
 				{
 					if (inheritedCameraVisible)
-						drawSpriteOnCamera(sprite, camera, renderTile);
+						drawSpriteOnCameraValidated(sprite, camera, renderTile);
 				}
 				else
 					drawSpriteVisible(sprite, inheritedCameras);
@@ -166,6 +166,17 @@ class MobileSpriteRenderer
 
 	/** Draw through Flixel's normal frame/shader routines after camera validation. */
 	private static inline function drawSpriteOnCamera(
+		sprite:FlxSprite,
+		camera:FlxCamera,
+		renderTile:Bool
+	):Void
+	{
+		if (camera == null || !camera.visible || !camera.exists) return;
+		drawSpriteOnCameraValidated(sprite, camera, renderTile);
+	}
+
+	/** Camera state was checked once for the whole inherited-camera note group. */
+	private static inline function drawSpriteOnCameraValidated(
 		sprite:FlxSprite,
 		camera:FlxCamera,
 		renderTile:Bool
