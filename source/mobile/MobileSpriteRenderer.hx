@@ -185,6 +185,15 @@ class MobileSpriteRenderer
 			FlxCamera._defaultCameras = oldDefaultCameras;
 	}
 
+	/** Prepare frame state once before drawing a sprite to one or more cameras. */
+	private static inline function prepareSpriteForDraw(sprite:FlxSprite):Bool
+	{
+		sprite.checkEmptyFrame();
+		if (sprite.alpha == 0 || sprite._frame.type == FlxFrameType.EMPTY) return false;
+		if (sprite.dirty) sprite.calcFrame(sprite.useFramePixels);
+		return true;
+	}
+
 	/** Camera state was checked once for the whole inherited-camera note group. */
 	private static inline function drawSpriteOnCameraValidated(
 		sprite:FlxSprite,
@@ -195,9 +204,21 @@ class MobileSpriteRenderer
 		#if FLX_DEBUG
 		sprite.draw();
 		#else
-		sprite.checkEmptyFrame();
-		if (sprite.alpha == 0 || sprite._frame.type == FlxFrameType.EMPTY) return;
-		if (sprite.dirty) sprite.calcFrame(sprite.useFramePixels);
+		if (!prepareSpriteForDraw(sprite)) return;
+		drawPreparedSpriteOnCamera(sprite, camera, renderTile);
+		#end
+	}
+
+	/** Draw a sprite whose empty-frame and dirty-frame state is already current. */
+	private static inline function drawPreparedSpriteOnCamera(
+		sprite:FlxSprite,
+		camera:FlxCamera,
+		renderTile:Bool
+	):Void
+	{
+		#if FLX_DEBUG
+		sprite.draw();
+		#else
 		if (!sprite.isOnScreen(camera)) return;
 
 		// Flixel's GPU/tile renderer always takes drawComplex(). Hoist that
@@ -230,9 +251,7 @@ class MobileSpriteRenderer
 		#if FLX_DEBUG
 		sprite.draw();
 		#else
-		sprite.checkEmptyFrame();
-		if (sprite.alpha == 0 || sprite._frame.type == FlxFrameType.EMPTY) return;
-		if (sprite.dirty) sprite.calcFrame(sprite.useFramePixels);
+		if (!prepareSpriteForDraw(sprite)) return;
 
 		final spriteCameras:Array<FlxCamera> = sprite._cameras == null ? inheritedCameras : sprite._cameras;
 		final cameraLength:Int = spriteCameras == null ? 0 : spriteCameras.length;
@@ -244,7 +263,7 @@ class MobileSpriteRenderer
 		{
 			final camera:FlxCamera = spriteCameras[0];
 			if (camera != null && camera.visible && camera.exists)
-				drawSpriteOnCameraValidated(sprite, camera, renderTile);
+				drawPreparedSpriteOnCamera(sprite, camera, renderTile);
 			return;
 		}
 
@@ -253,7 +272,7 @@ class MobileSpriteRenderer
 		{
 			final camera:FlxCamera = spriteCameras[cameraIndex++];
 			if (camera == null || !camera.visible || !camera.exists) continue;
-			drawSpriteOnCameraValidated(sprite, camera, renderTile);
+			drawPreparedSpriteOnCamera(sprite, camera, renderTile);
 		}
 		#end
 	}
