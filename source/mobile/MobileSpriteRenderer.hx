@@ -43,6 +43,10 @@ class MobileSpriteRenderer
 			FlxCamera._defaultCameras = groupCameras;
 
 		final inheritedCameras:Array<FlxCamera> = FlxCamera._defaultCameras;
+		final hasSingleInheritedCamera:Bool = inheritedCameras != null && inheritedCameras.length == 1;
+		final inheritedCamera:FlxCamera = hasSingleInheritedCamera ? inheritedCameras[0] : null;
+		final inheritedCameraVisible:Bool = inheritedCamera != null && inheritedCamera.visible && inheritedCamera.exists;
+		final renderTile:Bool = hasSingleInheritedCamera ? FlxG.renderTile : false;
 		var i:Int = 0;
 		while (i < drawLength)
 		{
@@ -54,7 +58,16 @@ class MobileSpriteRenderer
 			// primitive path. Cached flags preserve the virtual draw path for
 			// SpriteGroups, FlxBars and custom subclasses.
 			if (cachedSceneSpriteFlags[memberIndex])
-				drawSpriteVisible(cast basic, inheritedCameras);
+			{
+				final sprite:FlxSprite = cast basic;
+				if (hasSingleInheritedCamera && sprite._cameras == null)
+				{
+					if (inheritedCameraVisible)
+						drawSpriteOnCameraValidated(sprite, inheritedCamera, renderTile);
+				}
+				else
+					drawSpriteVisible(sprite, inheritedCameras);
+			}
 			else
 				basic.draw();
 		}
