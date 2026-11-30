@@ -48,7 +48,7 @@ class MobileSpriteRenderer
 		final hasSingleInheritedCamera:Bool = inheritedCameras != null && inheritedCameras.length == 1;
 		final inheritedCamera:FlxCamera = hasSingleInheritedCamera ? inheritedCameras[0] : null;
 		final inheritedCameraVisible:Bool = inheritedCamera != null && inheritedCamera.visible && inheritedCamera.exists;
-		final renderTile:Bool = hasSingleInheritedCamera ? FlxG.renderTile : false;
+		final renderTile:Bool = FlxG.renderTile;
 		var i:Int = 0;
 		while (i < drawLength)
 		{
@@ -68,7 +68,7 @@ class MobileSpriteRenderer
 						drawSpriteOnCameraValidated(sprite, inheritedCamera, renderTile);
 				}
 				else
-					drawSpriteVisible(sprite, inheritedCameras);
+					drawSpriteVisible(sprite, inheritedCameras, renderTile);
 			}
 			else
 				basic.draw();
@@ -167,17 +167,18 @@ class MobileSpriteRenderer
 						drawSpriteOnCameraValidated(sprite, camera, renderTile);
 				}
 				else
-					drawSpriteVisible(sprite, inheritedCameras);
+					drawSpriteVisible(sprite, inheritedCameras, renderTile);
 			}
 		}
 		else
 		{
+			final renderTile:Bool = FlxG.renderTile;
 			var i:Int = 0;
 			while (i < drawLength)
 			{
 				final sprite:FlxSprite = members[i++];
 				if (sprite != null && sprite.exists && sprite.visible)
-					drawSpriteVisible(sprite, inheritedCameras);
+					drawSpriteVisible(sprite, inheritedCameras, renderTile);
 			}
 		}
 
@@ -238,7 +239,7 @@ class MobileSpriteRenderer
 	public static inline function drawSprite(sprite:FlxSprite, inheritedCameras:Array<FlxCamera>):Void
 	{
 		if (sprite == null || !sprite.exists || !sprite.visible) return;
-		drawSpriteVisible(sprite, inheritedCameras);
+		drawSpriteVisible(sprite, inheritedCameras, FlxG.renderTile);
 	}
 
 	/**
@@ -246,7 +247,7 @@ class MobileSpriteRenderer
 	 * methods. The typed note loop can use this directly after one visibility
 	 * check, avoiding duplicate per-note branches.
 	 */
-	private static inline function drawSpriteVisible(sprite:FlxSprite, inheritedCameras:Array<FlxCamera>):Void
+	private static inline function drawSpriteVisible(sprite:FlxSprite, inheritedCameras:Array<FlxCamera>, renderTile:Bool):Void
 	{
 		#if FLX_DEBUG
 		sprite.draw();
@@ -255,7 +256,6 @@ class MobileSpriteRenderer
 
 		final spriteCameras:Array<FlxCamera> = sprite._cameras == null ? inheritedCameras : sprite._cameras;
 		final cameraLength:Int = spriteCameras == null ? 0 : spriteCameras.length;
-		final renderTile:Bool = FlxG.renderTile;
 
 		// Gameplay notes normally inherit one camera. Keep that common case
 		// branch-light instead of setting up a generic camera loop per arrow.
