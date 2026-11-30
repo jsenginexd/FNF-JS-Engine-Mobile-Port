@@ -669,7 +669,7 @@ class Note extends FlxSprite
 
 		if(copyY)
 		{
-			final targetY:Float = strum.y + offsetY + (!isSustainNote || strum.downScroll ? 0 : 55) + strum.directionSin * distance;
+			final targetY:Float = strum.y + offsetY + strum.directionSin * distance;
 			if (!ClientPrefs.cacheNoteTransforms || y != targetY) y = targetY;
 			if(strum.downScroll && isSustainNote)
 			{
