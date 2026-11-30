@@ -39,7 +39,9 @@ class MobileSpriteRenderer
 		refreshSceneTypeCache(members, drawLength);
 
 		final oldDefaultCameras:Array<FlxCamera> = FlxCamera._defaultCameras;
-		if (groupCameras != null)
+		// Avoid writing the global camera context when this group already owns it.
+		final restoreDefaultCameras:Bool = groupCameras != null && groupCameras != oldDefaultCameras;
+		if (restoreDefaultCameras)
 			FlxCamera._defaultCameras = groupCameras;
 
 		final inheritedCameras:Array<FlxCamera> = FlxCamera._defaultCameras;
@@ -72,7 +74,8 @@ class MobileSpriteRenderer
 				basic.draw();
 		}
 
-		FlxCamera._defaultCameras = oldDefaultCameras;
+		if (restoreDefaultCameras)
+			FlxCamera._defaultCameras = oldDefaultCameras;
 	}
 
 	/** Refresh cached scene member types only when the array or a slot changes. */
@@ -131,7 +134,9 @@ class MobileSpriteRenderer
 		if (members == null) return;
 
 		final oldDefaultCameras:Array<FlxCamera> = FlxCamera._defaultCameras;
-		if (groupCameras != null)
+		// Most note groups keep the same camera context across consecutive draws.
+		final restoreDefaultCameras:Bool = groupCameras != null && groupCameras != oldDefaultCameras;
+		if (restoreDefaultCameras)
 			FlxCamera._defaultCameras = groupCameras;
 
 		final inheritedCameras:Array<FlxCamera> = FlxCamera._defaultCameras;
@@ -174,7 +179,8 @@ class MobileSpriteRenderer
 			}
 		}
 
-		FlxCamera._defaultCameras = oldDefaultCameras;
+		if (restoreDefaultCameras)
+			FlxCamera._defaultCameras = oldDefaultCameras;
 	}
 
 	/** Camera state was checked once for the whole inherited-camera note group. */
