@@ -1114,9 +1114,6 @@ class PlayState extends MusicBeatState
 		#end
 		add(sustainNotes);
 
-		strumLineNotes = new FlxTypedGroup<StrumNote>();
-		add(strumLineNotes);
-
 		#if mobile
 		notes = new mobile.MobileNoteRenderGroup();
 		#else
@@ -1125,7 +1122,11 @@ class PlayState extends MusicBeatState
 		#if mobile
 		notes.active = !ClientPrefs.fastMobileNoteUpdates;
 		#end
+		// Draw note heads below receptors. Sustain bodies remain below both.
 		add(notes);
+
+		strumLineNotes = new FlxTypedGroup<StrumNote>();
+		add(strumLineNotes);
 		notes.visible = sustainNotes.visible = ClientPrefs.showNotes; //that was easier than expected
 
 		add(grpNoteSplashes);
