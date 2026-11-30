@@ -133,6 +133,9 @@ class MobileSpriteRenderer
 	{
 		if (members == null) return;
 
+		final drawLength:Int = memberCount < 0 ? members.length : Std.int(Math.min(memberCount, members.length));
+		if (drawLength <= 0) return;
+
 		final oldDefaultCameras:Array<FlxCamera> = FlxCamera._defaultCameras;
 		// Most note groups keep the same camera context across consecutive draws.
 		final restoreDefaultCameras:Bool = groupCameras != null && groupCameras != oldDefaultCameras;
@@ -140,7 +143,6 @@ class MobileSpriteRenderer
 			FlxCamera._defaultCameras = groupCameras;
 
 		final inheritedCameras:Array<FlxCamera> = FlxCamera._defaultCameras;
-		final drawLength:Int = memberCount < 0 ? members.length : Std.int(Math.min(memberCount, members.length));
 
 		// Notes almost always inherit the same single gameplay camera. Validate
 		// that camera once for the whole group instead of repeating two camera
