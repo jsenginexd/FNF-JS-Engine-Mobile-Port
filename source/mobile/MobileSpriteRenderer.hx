@@ -136,7 +136,7 @@ class MobileSpriteRenderer
 			// them out of the hot loop instead of asking Flixel to resolve the same
 			// renderer mode for every arrow.
 			final renderTile:Bool = FlxG.renderTile;
-			final cameraPixelPerfect:Bool = camera != null && camera.pixelPerfectRender;
+			final cameraPixelPerfect:Bool = camera != null && camera.pixelPerfectRender == true;
 			var i:Int = 0;
 			while (i < drawLength)
 			{
@@ -184,7 +184,7 @@ class MobileSpriteRenderer
 		// Exact equivalent of FlxSprite.isSimpleRender() for this camera, with
 		// the group-wide render mode and camera default already resolved.
 		final spritePixelPerfect:Null<Bool> = sprite.pixelPerfectRender;
-		final pixelPerfect:Bool = spritePixelPerfect == null ? cameraPixelPerfect : spritePixelPerfect;
+		final pixelPerfect:Bool = spritePixelPerfect == null ? cameraPixelPerfect : spritePixelPerfect == true;
 		final simpleRender:Bool = !renderTile && pixelPerfect &&
 			(sprite.angle == 0 || sprite.bakedRotationAngle > 0) &&
 			sprite.scale.x == 1 && sprite.scale.y == 1 && sprite.blend == null;
@@ -226,7 +226,7 @@ class MobileSpriteRenderer
 		{
 			final camera:FlxCamera = spriteCameras[0];
 			if (camera != null && camera.visible && camera.exists)
-				drawSpriteOnCamera(sprite, camera, renderTile, camera.pixelPerfectRender);
+				drawSpriteOnCamera(sprite, camera, renderTile, camera.pixelPerfectRender == true);
 			return;
 		}
 
