@@ -14,7 +14,7 @@ import openfl.geom.Matrix;
  */
 class MobileOptimization
 {
-	/** Keep the full-resolution 5470px Sparrow note atlas on mobile. */
+	/** Render shared Sparrow note atlases at 92% linear resolution on mobile. */
 	public static inline var NOTE_TEXTURE_QUALITY:Float = 0.92;
 	/** 70% source resolution for selected stage backgrounds and effects. */
 	public static inline var BACKGROUND_TEXTURE_QUALITY:Float = 0.70;
