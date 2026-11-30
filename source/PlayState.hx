@@ -5836,7 +5836,11 @@ class PlayState extends MusicBeatState
 	{
 		if (a == null) return b == null ? 0 : 1;
 		if (b == null) return -1;
-		final yOrder:Int = FlxSort.byValues(order, a.y, b.y);
+		// Inline FlxSort.byValues to avoid a helper call for every comparison
+		// during dense overlay-chart sorts.
+		final yOrder:Int = order == FlxSort.ASCENDING
+			? (a.y < b.y ? -1 : (a.y > b.y ? 1 : 0))
+			: (a.y > b.y ? -1 : (a.y < b.y ? 1 : 0));
 		if (yOrder != 0) return yOrder;
 		final la:Int = a.noteData + (a.mustPress ? 8 : 0);
 		final lb:Int = b.noteData + (b.mustPress ? 8 : 0);
@@ -5996,11 +6000,13 @@ class PlayState extends MusicBeatState
 
 	// Gameplay/update iteration keeps Flixel's exact note order. Only the
 	// renderer makes the optional tiny-band palette grouping on its own copy.
+	private static var mobileOverlaySortEnabled:Bool = false;
+
 	private static function sortMobileActiveNotes(a:Note, b:Note):Int
 	{
 		if (a == null) return b == null ? 0 : 1;
 		if (b == null) return -1;
-		return ClientPrefs.overlayNotes
+		return mobileOverlaySortEnabled
 			? sortByYThenLane(mobileNoteSortOrder, a, b)
 			: sortByLaneThenY(mobileNoteSortOrder, a, b);
 	}
@@ -6054,6 +6060,7 @@ class PlayState extends MusicBeatState
 				// Keep gameplay callbacks in depth order; the renderer copies this
 				// exact order and never regroups or removes overlapping notes.
 				mobileNoteSortOrder = order;
+				mobileOverlaySortEnabled = ClientPrefs.overlayNotes;
 				// Sort only live notes, not dead slots kept in Flixel's pool.
 				activeList.sort(sortMobileActiveNotes);
 
