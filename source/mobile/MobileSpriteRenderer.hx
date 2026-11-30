@@ -136,7 +136,6 @@ class MobileSpriteRenderer
 			// them out of the hot loop instead of asking Flixel to resolve the same
 			// renderer mode for every arrow.
 			final renderTile:Bool = FlxG.renderTile;
-			final cameraPixelPerfect:Bool = camera != null && camera.pixelPerfectRender == true;
 			var i:Int = 0;
 			while (i < drawLength)
 			{
@@ -145,7 +144,7 @@ class MobileSpriteRenderer
 				if (sprite._cameras == null)
 				{
 					if (inheritedCameraVisible)
-						drawSpriteOnCamera(sprite, camera, renderTile, cameraPixelPerfect);
+						drawSpriteOnCamera(sprite, camera, renderTile);
 				}
 				else
 					drawSpriteVisible(sprite, inheritedCameras);
@@ -170,7 +169,6 @@ class MobileSpriteRenderer
 		sprite:FlxSprite,
 		camera:FlxCamera,
 		renderTile:Bool,
-		cameraPixelPerfect:Bool
 	):Void
 	{
 		#if FLX_DEBUG
@@ -181,14 +179,13 @@ class MobileSpriteRenderer
 		if (sprite.dirty) sprite.calcFrame(sprite.useFramePixels);
 		if (!sprite.isOnScreen(camera)) return;
 
-		// Exact equivalent of FlxSprite.isSimpleRender() for this camera, with
-		// the group-wide render mode and camera default already resolved.
-		final spritePixelPerfect:Null<Bool> = sprite.pixelPerfectRender;
-		final pixelPerfect:Bool = spritePixelPerfect == null ? cameraPixelPerfect : spritePixelPerfect == true;
-		final simpleRender:Bool = !renderTile && pixelPerfect &&
-			(sprite.angle == 0 || sprite.bakedRotationAngle > 0) &&
-			sprite.scale.x == 1 && sprite.scale.y == 1 && sprite.blend == null;
-		if (simpleRender)
+		// Flixel's GPU/tile renderer always takes drawComplex(). Hoist that
+		// group-wide decision so dense note lists avoid a virtual isSimpleRender()
+		// call and its per-sprite checks on every arrow. Keep Flixel's original
+		// method for the blitting path to preserve subclass overrides exactly.
+		if (renderTile)
+			sprite.drawComplex(camera);
+		else if (sprite.isSimpleRender(camera))
 			sprite.drawSimple(camera);
 		else
 			sprite.drawComplex(camera);
@@ -226,7 +223,7 @@ class MobileSpriteRenderer
 		{
 			final camera:FlxCamera = spriteCameras[0];
 			if (camera != null && camera.visible && camera.exists)
-				drawSpriteOnCamera(sprite, camera, renderTile, camera.pixelPerfectRender == true);
+				drawSpriteOnCamera(sprite, camera, renderTile);
 			return;
 		}
 
@@ -235,7 +232,7 @@ class MobileSpriteRenderer
 		{
 			final camera:FlxCamera = spriteCameras[cameraIndex++];
 			if (camera == null || !camera.visible || !camera.exists) continue;
-			drawSpriteOnCamera(sprite, camera, renderTile, camera.pixelPerfectRender == true);
+			drawSpriteOnCamera(sprite, camera, renderTile);
 		}
 		#end
 	}
