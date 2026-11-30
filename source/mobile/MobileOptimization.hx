@@ -134,7 +134,7 @@ class MobileOptimization
 	}
 
 	/** Small overlap hides seams between independently rendered sustain pieces. */
-	public static inline var SUSTAIN_TEXTURE_OVERLAP:Float = 1.03;
+	public static inline var SUSTAIN_TEXTURE_OVERLAP:Float = 1.00;
 
 	/**
 	 * Use compact mobile note iteration only when script hooks cannot observe
