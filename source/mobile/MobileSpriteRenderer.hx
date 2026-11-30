@@ -1,6 +1,7 @@
 package mobile;
 
 import flixel.FlxBasic;
+import flixel.FlxG;
 import flixel.FlxCamera;
 import flixel.FlxSprite;
 import flixel.graphics.frames.FlxFrame.FlxFrameType;
@@ -131,6 +132,11 @@ class MobileSpriteRenderer
 		{
 			final camera:FlxCamera = inheritedCameras[0];
 			final inheritedCameraVisible:Bool = camera != null && camera.visible && camera.exists;
+			// These values are shared by every inherited note in this group. Hoist
+			// them out of the hot loop instead of asking Flixel to resolve the same
+			// renderer mode for every arrow.
+			final renderTile:Bool = FlxG.renderTile;
+			final cameraPixelPerfect:Bool = camera != null && camera.pixelPerfectRender;
 			var i:Int = 0;
 			while (i < drawLength)
 			{
@@ -138,7 +144,8 @@ class MobileSpriteRenderer
 				if (sprite == null || !sprite.exists || !sprite.visible) continue;
 				if (sprite._cameras == null)
 				{
-					if (inheritedCameraVisible) drawSpriteOnCamera(sprite, camera);
+					if (inheritedCameraVisible)
+						drawSpriteOnCamera(sprite, camera, renderTile, cameraPixelPerfect);
 				}
 				else
 					drawSpriteVisible(sprite, inheritedCameras);
@@ -159,7 +166,12 @@ class MobileSpriteRenderer
 	}
 
 	/** Draw through Flixel's normal frame/shader routines after camera validation. */
-	private static inline function drawSpriteOnCamera(sprite:FlxSprite, camera:FlxCamera):Void
+	private static inline function drawSpriteOnCamera(
+		sprite:FlxSprite,
+		camera:FlxCamera,
+		renderTile:Bool,
+		cameraPixelPerfect:Bool
+	):Void
 	{
 		#if FLX_DEBUG
 		sprite.draw();
@@ -168,7 +180,15 @@ class MobileSpriteRenderer
 		if (sprite.alpha == 0 || sprite._frame.type == FlxFrameType.EMPTY) return;
 		if (sprite.dirty) sprite.calcFrame(sprite.useFramePixels);
 		if (!sprite.isOnScreen(camera)) return;
-		if (sprite.isSimpleRender(camera))
+
+		// Exact equivalent of FlxSprite.isSimpleRender() for this camera, with
+		// the group-wide render mode and camera default already resolved.
+		final spritePixelPerfect:Null<Bool> = sprite.pixelPerfectRender;
+		final pixelPerfect:Bool = spritePixelPerfect == null ? cameraPixelPerfect : spritePixelPerfect;
+		final simpleRender:Bool = !renderTile && pixelPerfect &&
+			(sprite.angle == 0 || sprite.bakedRotationAngle > 0) &&
+			sprite.scale.x == 1 && sprite.scale.y == 1 && sprite.blend == null;
+		if (simpleRender)
 			sprite.drawSimple(camera);
 		else
 			sprite.drawComplex(camera);
@@ -198,19 +218,15 @@ class MobileSpriteRenderer
 
 		final spriteCameras:Array<FlxCamera> = sprite._cameras == null ? inheritedCameras : sprite._cameras;
 		final cameraLength:Int = spriteCameras == null ? 0 : spriteCameras.length;
+		final renderTile:Bool = FlxG.renderTile;
 
 		// Gameplay notes normally inherit one camera. Keep that common case
 		// branch-light instead of setting up a generic camera loop per arrow.
 		if (cameraLength == 1)
 		{
 			final camera:FlxCamera = spriteCameras[0];
-			if (camera != null && camera.visible && camera.exists && sprite.isOnScreen(camera))
-			{
-				if (sprite.isSimpleRender(camera))
-					sprite.drawSimple(camera);
-				else
-					sprite.drawComplex(camera);
-			}
+			if (camera != null && camera.visible && camera.exists)
+				drawSpriteOnCamera(sprite, camera, renderTile, camera.pixelPerfectRender);
 			return;
 		}
 
@@ -218,11 +234,8 @@ class MobileSpriteRenderer
 		while (cameraIndex < cameraLength)
 		{
 			final camera:FlxCamera = spriteCameras[cameraIndex++];
-			if (camera == null || !camera.visible || !camera.exists || !sprite.isOnScreen(camera)) continue;
-			if (sprite.isSimpleRender(camera))
-				sprite.drawSimple(camera);
-			else
-				sprite.drawComplex(camera);
+			if (camera == null || !camera.visible || !camera.exists) continue;
+			drawSpriteOnCamera(sprite, camera, renderTile, camera.pixelPerfectRender);
 		}
 		#end
 	}
