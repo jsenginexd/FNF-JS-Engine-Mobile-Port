@@ -15,7 +15,7 @@ import openfl.geom.Matrix;
 class MobileOptimization
 {
 	/** Keep the full-resolution 5470px Sparrow note atlas on mobile. */
-	public static inline var NOTE_TEXTURE_QUALITY:Float = 1.0;
+	public static inline var NOTE_TEXTURE_QUALITY:Float = 0.92;
 	/** 70% source resolution for selected stage backgrounds and effects. */
 	public static inline var BACKGROUND_TEXTURE_QUALITY:Float = 0.70;
 	public static inline var NOTE_DISPLAY_COMPENSATION:Float = 1.0 / NOTE_TEXTURE_QUALITY;
@@ -134,7 +134,7 @@ class MobileOptimization
 	}
 
 	/** Small overlap hides seams between independently rendered sustain pieces. */
-	public static inline var SUSTAIN_TEXTURE_OVERLAP:Float = 0.86;
+	public static inline var SUSTAIN_TEXTURE_OVERLAP:Float = 1.0;
 
 	/**
 	 * Use compact mobile note iteration only when script hooks cannot observe
