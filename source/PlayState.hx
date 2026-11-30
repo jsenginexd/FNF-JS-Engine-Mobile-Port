@@ -1103,6 +1103,17 @@ class PlayState extends MusicBeatState
 		energyBarBG.cameras = energyBar.cameras = energyTxt.cameras = [camHUD];
 
 		#if mobile
+		notes = new mobile.MobileNoteRenderGroup();
+		#else
+		notes = new FlxTypedGroup<Note>();
+		#end
+		#if mobile
+		notes.active = !ClientPrefs.fastMobileNoteUpdates;
+		#end
+		// Draw note heads behind sustain bodies and receptor strums.
+		add(notes);
+
+		#if mobile
 		sustainNotes = new mobile.MobileNoteRenderGroup();
 		#else
 		sustainNotes = new FlxTypedGroup<Note>();
@@ -1112,18 +1123,8 @@ class PlayState extends MusicBeatState
 		// Keep the group drawable/recyclable but skip FlxTypedGroup's callback pass.
 		sustainNotes.active = !ClientPrefs.fastMobileNoteUpdates;
 		#end
+		// Sustain bodies are above note heads, but still behind receptors.
 		add(sustainNotes);
-
-		#if mobile
-		notes = new mobile.MobileNoteRenderGroup();
-		#else
-		notes = new FlxTypedGroup<Note>();
-		#end
-		#if mobile
-		notes.active = !ClientPrefs.fastMobileNoteUpdates;
-		#end
-		// Draw note heads below receptors. Sustain bodies remain below both.
-		add(notes);
 
 		strumLineNotes = new FlxTypedGroup<StrumNote>();
 		add(strumLineNotes);
