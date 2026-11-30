@@ -168,7 +168,7 @@ class MobileSpriteRenderer
 	private static inline function drawSpriteOnCamera(
 		sprite:FlxSprite,
 		camera:FlxCamera,
-		renderTile:Bool,
+		renderTile:Bool
 	):Void
 	{
 		#if FLX_DEBUG
