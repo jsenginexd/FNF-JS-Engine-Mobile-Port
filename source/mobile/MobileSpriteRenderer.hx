@@ -235,7 +235,7 @@ class MobileSpriteRenderer
 		{
 			final camera:FlxCamera = spriteCameras[cameraIndex++];
 			if (camera == null || !camera.visible || !camera.exists) continue;
-			drawSpriteOnCamera(sprite, camera, renderTile, camera.pixelPerfectRender);
+			drawSpriteOnCamera(sprite, camera, renderTile, camera.pixelPerfectRender == true);
 		}
 		#end
 	}
