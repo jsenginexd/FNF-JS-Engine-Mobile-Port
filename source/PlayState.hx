@@ -1110,8 +1110,6 @@ class PlayState extends MusicBeatState
 		#if mobile
 		notes.active = !ClientPrefs.fastMobileNoteUpdates;
 		#end
-		// Draw note heads behind sustain bodies and receptor strums.
-		add(notes);
 
 		#if mobile
 		sustainNotes = new mobile.MobileNoteRenderGroup();
@@ -1123,8 +1121,9 @@ class PlayState extends MusicBeatState
 		// Keep the group drawable/recyclable but skip FlxTypedGroup's callback pass.
 		sustainNotes.active = !ClientPrefs.fastMobileNoteUpdates;
 		#end
-		// Sustain bodies are above note heads, but still behind receptors.
+		// Draw sustain bodies first, then note heads over them; receptors stay in front.
 		add(sustainNotes);
+		add(notes);
 
 		strumLineNotes = new FlxTypedGroup<StrumNote>();
 		add(strumLineNotes);
