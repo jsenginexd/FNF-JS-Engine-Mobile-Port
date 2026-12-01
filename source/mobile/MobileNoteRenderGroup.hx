@@ -30,12 +30,9 @@ class MobileNoteRenderGroup extends FlxTypedGroup<Note>
 
 	override public function draw():Void
 	{
-		if (!useCompactRendering || !ClientPrefs.advancedMobileRenderer)
-		{
-			super.draw();
-			return;
-		}
-
-		mobile.MobileSpriteRenderer.drawSprites(cachedRenderMembers, cameras);
+		// Keep note and sustain rendering on Flixel's canonical path while the
+		// compact renderer's transform/clip parity is being validated.
+		// This preserves native flip, clipping, camera and draw-order behavior.
+		super.draw();
 	}
 }
