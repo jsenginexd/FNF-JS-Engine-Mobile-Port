@@ -212,21 +212,11 @@ class StrumNote extends FlxSprite
 	}
 
 	public function playAnim(anim:String, ?force:Bool = false, ?r:FlxColor, ?g:FlxColor, ?b:FlxColor) {
-		final currentAnim = animation == null ? null : animation.curAnim;
-		final duplicateActiveAnim:Bool = ClientPrefs.skipDuplicateReceptorPlays && !force &&
-			currentAnim != null && currentAnim.name == anim && currentAnim.numFrames <= 1 && !currentAnim.finished;
-		if (!duplicateActiveAnim) animation.play(anim, force);
+		animation.play(anim, force);
 		if(animation.curAnim != null)
 		{
-			final needsAlignment:Bool = !ClientPrefs.cacheReceptorAlignment || force ||
-				alignedAnimation != animation.curAnim || alignedFrame != frame;
-			if (needsAlignment)
-			{
-				centerOffsets();
-				centerOrigin();
-				alignedAnimation = animation.curAnim;
-				alignedFrame = frame;
-			}
+			centerOffsets();
+			centerOrigin();
 		}
 		if(useRGBShader)
 		{
