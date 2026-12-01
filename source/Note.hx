@@ -704,10 +704,10 @@ class Note extends FlxSprite
 		@:privateAccess if (_frame == null) return;
 
 		final center:Float = myStrum.y + offsetY + Note.swagWidth / 2;
-		var clipX:Float = 0;
 		var clipY:Float = 0;
 		var clipWidth:Float = frameWidth;
 		var clipHeight:Float = frameHeight;
+		var shouldClip:Bool = false;
 
 		if (myStrum.downScroll)
 		{
@@ -715,6 +715,7 @@ class Note extends FlxSprite
 			{
 				clipHeight = (center - y) / scale.y;
 				clipY = frameHeight - clipHeight;
+				shouldClip = true;
 			}
 		}
 		else if (y + offset.y * scale.y <= center)
@@ -722,35 +723,33 @@ class Note extends FlxSprite
 			clipY = (center - y) / scale.y;
 			clipHeight = (height / scale.y) - clipY;
 			clipWidth = width / scale.x;
+			shouldClip = true;
 		}
 
-		// A sustain that has not reached the receptor needs no clipping at all.
-		// Keep the full-frame state cached without allocating a FlxRect or clipped frame.
-		if (clipRect == null && clipX == 0 && clipY == 0 &&
-			clipWidth == frameWidth && clipHeight == frameHeight)
+		// Restore the complete source frame when the sustain no longer needs
+		// receptor clipping. Never leave a previous partial clip attached.
+		if (!shouldClip)
 		{
-			clipCacheFrame = currentFrame;
-			clipCacheX = clipX;
-			clipCacheY = clipY;
-			clipCacheWidth = clipWidth;
-			clipCacheHeight = clipHeight;
-			clipCacheValid = true;
+			if (clipRect != null)
+				clipRect = null;
+			else
+			{
+				@:privateAccess _frame = currentFrame.copyTo(_frame);
+				dirty = true;
+			}
+			clipCacheValid = false;
 			return;
 		}
 
-		// frame.clipTo() is relatively expensive. Skip it when this sustain's
-		// frame and effective clip rectangle are identical to the previous frame.
-		if (ClientPrefs.cacheSustainClipping && clipCacheValid && clipCacheFrame == currentFrame && clipCacheX == clipX &&
-			clipCacheY == clipY && clipCacheWidth == clipWidth && clipCacheHeight == clipHeight)
+		if (ClientPrefs.cacheSustainClipping && clipCacheValid && clipCacheFrame == currentFrame &&
+			clipCacheX == 0 && clipCacheY == clipY && clipCacheWidth == clipWidth && clipCacheHeight == clipHeight)
 			return;
 
 		if (clipRect == null)
-		{
-			@:bypassAccessor clipRect = FlxRect.get(clipX, clipY, clipWidth, clipHeight);
-		}
+			clipRect = FlxRect.get(0, clipY, clipWidth, clipHeight);
 		else
 		{
-			clipRect.x = clipX;
+			clipRect.x = 0;
 			clipRect.y = clipY;
 			clipRect.width = clipWidth;
 			clipRect.height = clipHeight;
@@ -763,7 +762,7 @@ class Note extends FlxSprite
 		dirty = true;
 
 		clipCacheFrame = currentFrame;
-		clipCacheX = clipX;
+		clipCacheX = 0;
 		clipCacheY = clipY;
 		clipCacheWidth = clipWidth;
 		clipCacheHeight = clipHeight;
@@ -782,7 +781,6 @@ class Note extends FlxSprite
 				_frame = frame.copyTo(_frame);
 			dirty = true;
 		}
-		
 		return rect;
 	}
 
