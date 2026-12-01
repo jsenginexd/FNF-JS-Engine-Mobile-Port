@@ -91,7 +91,7 @@ class VisualsUISubState extends BaseOptionsMenu
       false);
     addOption(option);
 
-    final option:Option = new Option('Show Rendered Notes', 'If checked, the game will show how many notes are currently rendered on screen.', 'showRendered',
+    final option:Option = new Option('Show Rendered Notes', 'Shows rendered/skipped notes, average FPS, 1% low FPS, minimum FPS, and note/update/draw timings for live benchmarking.', 'showRendered',
       'bool', false);
     addOption(option);
 

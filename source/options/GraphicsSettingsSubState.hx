@@ -28,11 +28,39 @@ class GraphicsSettingsSubState extends BaseOptionsMenu
     option.onChange = onChangeAntiAliasing; // Changing onChange is only needed if you want to make a special interaction after it changes the value
     addOption(option);
 
+    final overlayOption:Option = new Option('Notas superpuestas',
+      'Permite que las flechas de distintos carriles se dibujen unas encima de otras. Mejora la superposición visual en patrones densos; puede reducir el agrupamiento de shaders.',
+      'overlayNotes', 'bool', true);
+    addOption(overlayOption);
+
+    #if mobile
+    final rendererOption:Option = new Option('Renderizado avanzado móvil',
+      'Activa el renderizador especializado para notas y sprites del escenario, además de preparar frames estáticos en pequeños lotes al entrar al nivel. Conserva el orden de dibujo y no reduce flechas. Desactívalo si algún mod presenta incompatibilidades.',
+      'advancedMobileRenderer', 'bool', false);
+    addOption(rendererOption);
+    #end
+
     final option:Option = new Option('Shaders', // Name
       'If unchecked, disables shaders.\nIt\'s used for some visual effects, and also CPU intensive for weaker PCs.', // Description
       'shaders', // Save data variable name
       'bool', // Variable type
       true); // Default value
+    addOption(option);
+
+    final option:Option = new Option('Motion Blur',
+      'Enables directional GLSL motion blur on the gameplay camera. Its sample quality is configurable in Optimization; the HUD stays clear. Requires Shaders to be enabled.',
+      'motionBlur', 'bool', false);
+    addOption(option);
+
+    final option:Option = new Option('Motion Blur Strength',
+      'Controls shader blur intensity from 0 to 12. Higher values create a longer, stronger directional smear and use more GPU time.',
+      'motionBlurStrength', 'float', 12.0);
+    option.scrollSpeed = 0.25;
+    option.minValue = 0;
+    option.maxValue = 12;
+    option.changeValue = 0.1;
+    option.decimals = 1;
+    option.displayFormat = '%v';
     addOption(option);
 
     final option:Option = new Option('GPU Caching', // Name

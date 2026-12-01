@@ -46,8 +46,20 @@ class Paths
   // Function that initializes the first note. This way, we can recycle the notes
   public static function initDefaultSkin(?noteSkin:String, ?inEditor:Bool = false)
   {
-    if (noteSkin.length > 0) defaultSkin = noteSkin;
-    else if (!PlayState.isPixelStage) defaultSkin = 'noteskins/NOTE_assets' + Note.getNoteSkinPostfix();
+    if (noteSkin != null && noteSkin.length > 0)
+    {
+      #if mobile
+      // Mobile note skins are resolved from the compact pixel atlas.
+      final pixelSkin:String = noteSkin + Note.getNoteSkinPostfix();
+      defaultSkin = Paths.fileExists('images/pixelUI/' + pixelSkin + '.png', IMAGE)
+        ? noteSkin
+        : 'noteskins/NOTE_assets';
+      #else
+      defaultSkin = noteSkin;
+      #end
+    }
+    else if (!mobile.MobileOptimization.usePixelNoteSkin(PlayState.isPixelStage))
+      defaultSkin = 'noteskins/NOTE_assets' + Note.getNoteSkinPostfix();
     else
       defaultSkin = 'noteskins/NOTE_assets';
     trace(defaultSkin);
@@ -193,7 +205,7 @@ class Paths
   }
 
   /// haya I love you for the base cache dump I took to the max
-  public static function clearUnusedMemory()
+  public static function clearUnusedMemory(?compactHeap:Bool = true)
   {
     // clear non local assets in the tracked assets list
     for (key in currentTrackedAssets.keys())
@@ -205,16 +217,22 @@ class Paths
         currentTrackedAssets.remove(key); // and remove the key from local cache map
       }
     }
-    // run the garbage collector for good measure lmfao
-    compress();
-    gc(true);
+    // Full compaction is useful during idle/menu cleanup, but stalls level entry.
+    // Mobile callers can keep this incremental and compact later when safe.
+    if (compactHeap)
+    {
+      compress();
+      gc(true);
+    }
+    else
+      gc(false);
   }
 
   // define the locally tracked assets
   public static var localTrackedAssets:Array<String> = [];
 
   @:access(flixel.system.frontEnds.BitmapFrontEnd._cache)
-  public static function clearStoredMemory(?cleanUnused:Bool = false)
+  public static function clearStoredMemory(?cleanUnused:Bool = false, ?compactHeap:Bool = true)
   {
     // clear anything not in the tracked assets list
     for (key in FlxG.bitmap._cache.keys())
@@ -234,8 +252,13 @@ class Paths
     // flags everything to be cleared out next unused memory clear
     localTrackedAssets = [];
     #if !html5 openfl.Assets.cache.clear("songs"); #end
-    gc(true);
-    compress();
+    if (compactHeap)
+    {
+      gc(true);
+      compress();
+    }
+    else
+      gc(false);
   }
 
   inline static function destroyGraphic(graphic:FlxGraphic)
@@ -552,6 +575,13 @@ class Paths
       }
     }
 
+    #if mobile
+    final imageQuality:Float = mobile.MobileOptimization.imageQualityForPath(key);
+    if (imageQuality < 0.999)
+      bitmap = mobile.MobileOptimization.downsampleBitmap(bitmap, imageQuality);
+    #end
+
+
     if (ClientPrefs.cacheOnGPU && bitmap.image != null && !pixelReadExclusions.contains(key))
     {
       bitmap.lock();
@@ -726,16 +756,24 @@ class Paths
   inline static public function getSparrowAtlas(key:String, ?parentFolder:String = null):FlxAtlasFrames
   {
     var imageLoaded:FlxGraphic = image(key, parentFolder);
+    var atlasXml:Dynamic = null;
     #if MODS_ALLOWED
-    var xmlExists:Bool = false;
-
-    var xml:String = modsXml(key);
-    if (FileSystem.exists(xml)) xmlExists = true;
-
-    return FlxAtlasFrames.fromSparrow(imageLoaded, (xmlExists ? File.getContent(xml) : getPath('images/$key' + '.xml', TEXT, parentFolder)));
-    #else
-    return FlxAtlasFrames.fromSparrow(imageLoaded, getPath('images/$key' + '.xml', TEXT, parentFolder));
+    var modXmlPath:String = modsXml(key);
+    if (FileSystem.exists(modXmlPath))
+      atlasXml = File.getContent(modXmlPath);
+    else
     #end
+    {
+      final xmlPath:String = getPath('images/$key' + '.xml', TEXT, parentFolder);
+      atlasXml = OpenFlAssets.getText(xmlPath);
+    }
+
+    #if mobile
+    final atlasQuality:Float = mobile.MobileOptimization.imageQualityForPath('images/$key.png');
+    if (atlasQuality < 0.999 && atlasXml != null)
+      atlasXml = mobile.MobileOptimization.scaleSparrowXml(Std.string(atlasXml), atlasQuality);
+    #end
+    return FlxAtlasFrames.fromSparrow(imageLoaded, atlasXml);
   }
 
   inline static public function getPackerAtlas(key:String, ?parentFolder:String = null):FlxAtlasFrames
@@ -800,8 +838,23 @@ class Paths
       #end
       try
       {
-        final header:Bytes = File.getBytes(file).sub(0, 4);
-        if (header.toString() != "OggS" && file != null)
+        // Validate only the OGG signature. Reading the entire audio file just
+        // to inspect four bytes duplicated a potentially large disk read before
+        // Sound.fromFile opened the same file again.
+        var headerInput = File.read(file, true);
+        var header:String = null;
+        try
+        {
+          header = headerInput.readString(4);
+        }
+        catch (readError:Dynamic)
+        {
+          headerInput.close();
+          throw readError;
+        }
+        headerInput.close();
+
+        if (header != "OggS" && file != null)
         {
           throw 'The file "$file" is not a valid OGG file (missing OggS header). It may have been renamed from another format like MP3.';
         }

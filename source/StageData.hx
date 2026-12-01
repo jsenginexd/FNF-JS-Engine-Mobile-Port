@@ -40,6 +40,14 @@ class StageData {
 	}
 
 	public static var forceNextDirectory:String = null;
+
+	// LoadingState may resolve the same stage metadata once while reading the
+	// chart and again when PlayState is created. Keep only the most recently
+	// parsed source so the second lookup can reuse it without retaining every
+	// stage or confusing files from different mod/asset paths.
+	private static var cachedStagePath:String = null;
+	private static var cachedStageFile:StageFile = null;
+
 	public static function loadDirectory(SONG:SwagSong) {
 		var stage:String = '';
 		if(SONG.stage != null)
@@ -86,26 +94,38 @@ class StageData {
 		#if MODS_ALLOWED
 		var modPath:String = Paths.modFolders(relativePath);
 		if(FileSystem.exists(modPath)) {
+			if(cachedStagePath == modPath && cachedStageFile != null)
+				return cachedStageFile;
+
 			rawJson = File.getContent(modPath);
+			cachedStagePath = modPath;
+			cachedStageFile = cast tjson.TJSON.parse(rawJson);
+			return cachedStageFile;
 		}
 		#end
 
-		if(rawJson == null) {
-			var path:String = Paths.getPath(relativePath, TEXT, null, true);
+		var path:String = Paths.getPath(relativePath, TEXT, null, true);
 
-			#if MODS_ALLOWED
-			if(FileSystem.exists(path))
-				rawJson = File.getContent(path);
-			#else
-			if(Assets.exists(path))
-				rawJson = Assets.getText(path);
-			#end
+		#if MODS_ALLOWED
+		if(FileSystem.exists(path)) {
+			if(cachedStagePath == path && cachedStageFile != null)
+				return cachedStageFile;
+			rawJson = File.getContent(path);
 		}
+		#else
+		if(Assets.exists(path)) {
+			if(cachedStagePath == path && cachedStageFile != null)
+				return cachedStageFile;
+			rawJson = Assets.getText(path);
+		}
+		#end
 
 		if(rawJson == null)
 			return dummy();
 
-		return cast tjson.TJSON.parse(rawJson);
+		cachedStagePath = path;
+		cachedStageFile = cast tjson.TJSON.parse(rawJson);
+		return cachedStageFile;
 	}
 
 }
