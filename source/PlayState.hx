@@ -3749,7 +3749,9 @@ class PlayState extends MusicBeatState
 				var noteIndex:Int = 0;
 				while (noteIndex < noteLength)
 				{
-					updateNote(noteMembers[noteIndex], playerStrumMembers, opponentStrumMembers);
+					final chartNote:Note = noteMembers[noteIndex];
+					if (chartNote != null && chartNote.exists)
+						updateNote(chartNote, playerStrumMembers, opponentStrumMembers);
 					noteIndex++;
 				}
 				final profT2:Float = profileNotes ? haxe.Timer.stamp() : 0;
@@ -3767,7 +3769,9 @@ class PlayState extends MusicBeatState
 				noteIndex = 0;
 				while (noteIndex < sustainLength)
 				{
-					updateNote(sustainMembers[noteIndex], playerStrumMembers, opponentStrumMembers);
+					final sustainNote:Note = sustainMembers[noteIndex];
+					if (sustainNote != null && sustainNote.exists)
+						updateNote(sustainNote, playerStrumMembers, opponentStrumMembers);
 					noteIndex++;
 				}
 				final profT3:Float = profileNotes ? haxe.Timer.stamp() : 0;
@@ -6625,8 +6629,6 @@ class PlayState extends MusicBeatState
 
 	function updateNote(daNote:Note, playerStrumMembers:Array<StrumNote>, opponentStrumMembers:Array<StrumNote>):Void
 	{
-		if (daNote != null && daNote.exists)
-		{
 			//first, process whether or not the note should be hit. this prevents pointless strum following
 			if (!daNote.mustPress && !daNote.hitByOpponent && !daNote.ignoreNote && daNote.strumTime <= Conductor.songPosition)
 				opponentNoteHit(daNote);
@@ -6664,7 +6666,6 @@ class PlayState extends MusicBeatState
 				}
 				invalidateNote(daNote);
 			}
-		}
 	}
 
 	var oppTrigger:Bool = false;
