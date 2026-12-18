@@ -3729,6 +3729,10 @@ class PlayState extends MusicBeatState
 
 				amountOfRenderedNotes = 0;
 				final profT1:Float = profileNotes ? haxe.Timer.stamp() : 0;
+				// Cache the side-specific strum arrays once per frame, not once per note.
+				// This keeps the lane-oriented hot loop used by Threadripper/Strand without replacing Flixel notes.
+				final playerStrumMembers:Array<StrumNote> = playerStrums.members;
+				final opponentStrumMembers:Array<StrumNote> = opponentStrums.members;
 
 				// Mobile uses only currently spawned notes. Desktop and Lua/modchart
 				// builds retain the full group path for complete compatibility.
@@ -3745,7 +3749,7 @@ class PlayState extends MusicBeatState
 				var noteIndex:Int = 0;
 				while (noteIndex < noteLength)
 				{
-					updateNote(noteMembers[noteIndex]);
+					updateNote(noteMembers[noteIndex], playerStrumMembers, opponentStrumMembers);
 					noteIndex++;
 				}
 				final profT2:Float = profileNotes ? haxe.Timer.stamp() : 0;
@@ -3763,7 +3767,7 @@ class PlayState extends MusicBeatState
 				noteIndex = 0;
 				while (noteIndex < sustainLength)
 				{
-					updateNote(sustainMembers[noteIndex]);
+					updateNote(sustainMembers[noteIndex], playerStrumMembers, opponentStrumMembers);
 					noteIndex++;
 				}
 				final profT3:Float = profileNotes ? haxe.Timer.stamp() : 0;
@@ -6619,7 +6623,7 @@ class PlayState extends MusicBeatState
 	}
 	#end
 
-	function updateNote(daNote:Note):Void
+	function updateNote(daNote:Note, playerStrumMembers:Array<StrumNote>, opponentStrumMembers:Array<StrumNote>):Void
 	{
 		if (daNote != null && daNote.exists)
 		{
@@ -6642,7 +6646,8 @@ class PlayState extends MusicBeatState
 			// receptor lookup, position updates and sustain clipping are pure visual work.
 			if (ClientPrefs.showNotes)
 			{
-				final strum:StrumNote = (daNote.mustPress ? playerStrums : opponentStrums).members[daNote.noteData];
+				final strumMembers:Array<StrumNote> = daNote.mustPress ? playerStrumMembers : opponentStrumMembers;
+				final strum:StrumNote = strumMembers[daNote.noteData];
 				daNote.followStrum(strum, songSpeed);
 				if (daNote.isSustainNote)
 				{
