@@ -3777,7 +3777,7 @@ class PlayState extends MusicBeatState
 				final profT3:Float = profileNotes ? haxe.Timer.stamp() : 0;
 
 				// Always maintain draw order; disabling note rendering must not leave stale positions.
-					final sortOrder:Int = ClientPrefs.downScroll ? FlxSort.ASCENDING : FlxSort.DESCENDING;
+				final sortOrder:Int = ClientPrefs.downScroll ? FlxSort.ASCENDING : FlxSort.DESCENDING;
 				if (sortOrder != lastNoteSortOrder)
 				{
 					lastNoteSortOrder = sortOrder;
@@ -3820,7 +3820,7 @@ class PlayState extends MusicBeatState
 					}
 				}
 			}
-								final profT4:Float = profileNotes ? haxe.Timer.stamp() : 0;
+				final profT4:Float = profileNotes ? haxe.Timer.stamp() : 0;
 				if (profileNotes)
 				{
 					profUpdate = (profT2 - profT1) * 1000;
