@@ -4059,6 +4059,43 @@ class PlayState extends MusicBeatState
 		FlxG.switchState(new ChartingState());
 	}
 
+	/**
+	 * Return the first chart-note index whose strum time is greater than time.
+	 * Chart notes are stably sorted after generation, so seeks can position the
+	 * spawn cursor in O(log n) instead of scanning every unspawned note.
+	 * Equal-time notes remain included, matching the previous <= loop exactly.
+	 */
+	private static function upperBoundChartNotes(notes:Array<PreloadedChartNote>, time:Float):Int
+	{
+		var low:Int = 0;
+		var high:Int = notes.length;
+		while (low < high)
+		{
+			final middle:Int = (low + high) >> 1;
+			if (notes[middle].strumTime <= time)
+				low = middle + 1;
+			else
+				high = middle;
+		}
+		return low;
+	}
+
+	/** Same upper-bound search for the event cursor; eventNotes are sorted too. */
+	private static function upperBoundEventNotes(events:Array<EventNote>, time:Float):Int
+	{
+		var low:Int = 0;
+		var high:Int = events.length;
+		while (low < high)
+		{
+			final middle:Int = (low + high) >> 1;
+			if (events[middle].strumTime <= time)
+				low = middle + 1;
+			else
+				high = middle;
+		}
+		return low;
+	}
+
 	public function loopCallback(startingPoint:Float = 0)
 	{
 		KillNotes(); //kill any existing notes
@@ -4066,15 +4103,11 @@ class PlayState extends MusicBeatState
 		if (SONG.needsVoices) setVocalsTime(startingPoint);
 		lastUpdateTime = startingPoint;
 		Conductor.songPosition = startingPoint;
-		notesAddedCount = eventIndex = 0;
-
-		for (n in unspawnNotes)
-			if (n.strumTime <= startingPoint)
-				notesAddedCount++;
-
-		for (e in eventNotes)
-			if (e.strumTime <= startingPoint)
-				eventIndex++;
+		// Threadripper-inspired upper-bound cursors: seek directly to the first
+		// future note/event instead of walking every earlier chart entry.
+		// The <= boundary is preserved, including all simultaneous notes/events.
+		notesAddedCount = upperBoundChartNotes(unspawnNotes, startingPoint);
+		eventIndex = upperBoundEventNotes(eventNotes, startingPoint);
 
 		if (!ClientPrefs.showNotes)
 		{
