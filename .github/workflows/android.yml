@@ -12,6 +12,7 @@ on:
   pull_request:
     branches:
       - main
+      - perf/mobile-note-frame-cost
   # every push to main builds the APK and attaches it to the "MobilePort" release
   push:
     # Feature-branch pushes are already validated by pull_request:synchronize.
