@@ -279,3 +279,132 @@ This is a correctness audit item, not a measured performance win.
 - Game Programming Patterns, Data Locality: https://gameprogrammingpatterns.com/data-locality.html
 - Real-Time Collision Detection, Optimization chapter: https://www.r-5.org/files/books/computers/algo-list/realtime-3d/Christer_Ericson-Real-Time_Collision_Detection-EN.pdf
 - Data-oriented optimization techniques, including prefix sums and SIMD: https://www.dataorienteddesign.com/dodbook/node9.html
+
+
+## 12. Reuse mathematics: reducing repeated work safely
+
+The target is not to force every group of 20 operations into one operation. The valid target is to identify calculations whose inputs are identical and whose result remains valid. Reuse is safe only while the complete input key is unchanged.
+
+### Common-subexpression elimination
+
+If a pure expression is evaluated for each of (m) objects but depends only on a shared key, compute it once per distinct key:
+
+[
+C_{naive}=mC_f
+]
+
+[
+C_{grouped}=uC_f+mC_{lookup}
+]
+
+where (u) is the number of distinct keys and (u\le m). Reuse is beneficial when:
+
+[
+(m-u)C_f>mC_{lookup}+C_{invalidation}
+]
+
+For example, if 20 notes share exactly the same scroll multiplier and timing scale, those shared values can be calculated once for the group. Per-note lane, hit state, position, and timing must remain individual.
+
+### Memoization break-even and cache size
+
+For a deterministic function (f(x)), let:
+- (C_f) be the cost of computing it.
+- (C_h) be the cache lookup cost.
+- (C_s) be the cost of storing a new result.
+- (r) be the number of repeated requests per key.
+
+Without caching:
+
+[
+C_0=rC_f
+]
+
+With caching:
+
+[
+C_1=C_f+(r-1)C_h+C_s
+]
+
+Caching wins only if:
+
+[
+(r-1)(C_f-C_h)>C_s
+]
+
+The cache must be bounded. A cache entry must include every input that affects the result, or be invalidated when any such input changes. For chart-derived data, candidate invalidation events include chart replacement, speed changes, scroll-direction changes, screen resize, modchart activation, and seek/restart where applicable.
+
+### Prefix sums for repeated range totals
+
+If many queries ask for the sum of values in a range, build a prefix array once:
+
+[
+P_0=0,\qquad P_{i+1}=P_i+a_i
+]
+
+Then any half-open range sum is:
+
+[
+\sum_{i=l}^{r-1}a_i=P_r-P_l
+]
+
+Building the prefix array costs (O(N)); each range query costs (O(1)). This is useful only for immutable or versioned data. If values change frequently, the update cost must be included; a stale prefix sum is a correctness bug.
+
+Potential chart uses to investigate: cumulative section counts, immutable event counts by time bucket, and precomputed metadata for chart-loading progress. Do not use prefix sums for live hit state or mutable health/score.
+
+### Amortized cost of incremental preparation
+
+If a one-time preparation of cost (P) supports (q) later queries, the average cost per query is:
+
+[
+C_{avg}=\frac{P+qC_q}{q}=\frac{P}{q}+C_q
+]
+
+Preparation is worthwhile when its cost is repaid over enough queries and does not delay first playable frame beyond the load-time budget. Measure cold-start and warm-start separately.
+
+### Vectorization and batching limit
+
+For (n) independent values, a scalar loop costs approximately:
+
+[
+T_s=n(c_{load}+c_{op}+c_{store})
+]
+
+A vectorized batch of width (w) has a simplified model:
+
+[
+T_v=\left\lceil\frac{n}{w}\right\rceil(c_{vector}+c_{load,v}+c_{store,v})+T_{tail}
+]
+
+This is only a hypothesis. Haxe target, hxcpp output, alignment, branches, and Android CPU support determine whether vectorization actually occurs. Verify generated native code or profiler results before claiming SIMD gains. Never batch across dependencies that change note ordering or hit decisions.
+
+### Duplicate-work ratio
+
+For a measured hot operation, count total executions (E) and unique input keys (U):
+
+[
+D=1-\frac{U}{E}
+]
+
+A high (D) means repeated inputs may exist, but it does not prove caching is faster. Pair it with the break-even inequality above and measure cache misses, allocations, and invalidation frequency.
+
+## 13. Experiment card: shared chart transforms
+
+Hypothesis: some chart transforms are constant across many notes in the same section or frame and are recomputed unnecessarily.
+
+1. Instrument candidate expressions and record execution count, distinct input tuples, and time.
+2. Separate globally shared values from per-note values.
+3. Prototype a local immutable snapshot for the shared values, scoped to one update or chart version.
+4. Compare the baseline and prototype on small, dense, sustain-heavy, and Lua/modchart charts.
+5. Verify bit-for-bit or tolerance-defined parity for note positions and exact parity for hit decisions and event order.
+6. Reject the change if cache lookup, invalidation, memory, or branch costs exceed saved computation.
+
+Acceptance criteria:
+- No note, sustain, event, or callback is lost or duplicated.
+- No timestamp, hit window, lane, or draw-order behavior changes.
+- Median and tail frame times improve repeatedly on the target Android device.
+- Cold chart load and peak memory do not regress beyond the agreed budget.
+- The benchmark report includes execution count reduction as well as elapsed time.
+
+## 14. What must never be collapsed into one calculation
+
+Do not merge calculations merely because their formulas look similar. Two notes can have different strum times, lanes, sides, sustain states, hit windows, modchart transforms, or animation states. A shared result is valid only if all dependencies match. Correctness takes priority over a lower operation count.
