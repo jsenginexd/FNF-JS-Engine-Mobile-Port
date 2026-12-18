@@ -596,6 +596,13 @@ class Note extends FlxSprite
 
 	inline public function followStrum(strum:StrumNote, songSpeed:Float = 1):Void
 	{
+		followStrumAt(strum, songSpeed, Conductor.songPosition);
+	}
+
+	// Hot-path variant for PlayState: callers that already captured the frame
+	// timestamp avoid one static Conductor lookup for every active note.
+	inline public function followStrumAt(strum:StrumNote, songSpeed:Float, songPosition:Float):Void
+	{
 		if (isSustainNote)
 		{
 			if (flipY != strum.downScroll) flipY = strum.downScroll;
@@ -647,7 +654,7 @@ class Note extends FlxSprite
 			if (!copyScaleX) updateHitboxIfNeeded();
 		}
 
-		distance = getCachedNoteDistance(Conductor.songPosition, songSpeed, ClientPrefs.downScroll);
+		distance = getCachedNoteDistance(songPosition, songSpeed, ClientPrefs.downScroll);
 
 		if (copyAngle)
 		{
