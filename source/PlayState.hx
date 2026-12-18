@@ -1127,7 +1127,7 @@ class PlayState extends MusicBeatState
 
 		strumLineNotes = new FlxTypedGroup<StrumNote>();
 		add(strumLineNotes);
-		notes.visible = sustainNotes.visible = ClientPrefs.showNotes; //that was easier than expected
+		notes.visible = sustainNotes.visible = true; // Keep chart notes visible.
 
 		add(grpNoteSplashes);
 		add(grpHoldSplashes);
@@ -3776,59 +3776,50 @@ class PlayState extends MusicBeatState
 				}
 				final profT3:Float = profileNotes ? haxe.Timer.stamp() : 0;
 
-				// Draw order is irrelevant while note sprites are hidden. In BotPlay
-				// this removes the entire dense-chart sorting pass when showNotes is off.
-				if (ClientPrefs.showNotes)
-				{
+				// Always maintain draw order; disabling note rendering must not leave stale positions.
 					final sortOrder:Int = ClientPrefs.downScroll ? FlxSort.ASCENDING : FlxSort.DESCENDING;
-					if (sortOrder != lastNoteSortOrder)
-					{
-						lastNoteSortOrder = sortOrder;
-						noteSortDirty = true;
-						noteSortFrame = 8;
-					}
-
-					// Sorting still touches the backing Flixel groups, including their
-					// pooled slots, so base the adaptive interval on their actual sizes.
-					final totalNotes:Int = notes.length + sustainNotes.length;
-					final sortInterval:Int = ClientPrefs.adaptiveNoteSorting ? (totalNotes > 2000 ? 8 : (totalNotes > 400 ? 4 : 1)) : 1;
-					#if LUA_ALLOWED
-					if (luaArray.length > 0)
-					{
-						// Modcharts can change note positions between frames, so preserve
-						// the existing periodic repair path whenever Lua scripts are loaded.
-						noteSortFrame++;
-						if (noteSortFrame >= sortInterval)
-						{
-							noteSortFrame = 0;
-							if (noteLength > 0) bucketSortNotes(notes, sortOrder);
-							if (sustainLength > 0) bucketSortNotes(sustainNotes, sortOrder);
-							noteSortDirty = false;
-						}
-					}
-					else
-					#end
-					if (noteSortDirty)
-					{
-						// Without scripts, note Y positions move uniformly with song time.
-						// New/recycled notes are the only normal order-changing events.
-						// Keep the old 1/4/8-frame batching, but do not count idle frames.
-						noteSortFrame++;
-						if (noteSortFrame >= sortInterval)
-						{
-							if (noteLength > 0) bucketSortNotes(notes, sortOrder);
-							if (sustainLength > 0) bucketSortNotes(sustainNotes, sortOrder);
-							noteSortDirty = false;
-							noteSortFrame = 0;
-						}
-					}
-				}
-				else
+				if (sortOrder != lastNoteSortOrder)
 				{
-					// Force one fresh sort on the first visible frame after showing notes.
+					lastNoteSortOrder = sortOrder;
 					noteSortDirty = true;
 					noteSortFrame = 8;
 				}
+
+				// Sorting still touches the backing Flixel groups, including their
+				// pooled slots, so base the adaptive interval on their actual sizes.
+				final totalNotes:Int = notes.length + sustainNotes.length;
+				final sortInterval:Int = ClientPrefs.adaptiveNoteSorting ? (totalNotes > 2000 ? 8 : (totalNotes > 400 ? 4 : 1)) : 1;
+				#if LUA_ALLOWED
+				if (luaArray.length > 0)
+				{
+					// Modcharts can change note positions between frames, so preserve
+					// the existing periodic repair path whenever Lua scripts are loaded.
+					noteSortFrame++;
+					if (noteSortFrame >= sortInterval)
+					{
+						noteSortFrame = 0;
+						if (noteLength > 0) bucketSortNotes(notes, sortOrder);
+						if (sustainLength > 0) bucketSortNotes(sustainNotes, sortOrder);
+						noteSortDirty = false;
+					}
+				}
+				else
+				#end
+				if (noteSortDirty)
+				{
+					// Without scripts, note Y positions move uniformly with song time.
+					// New/recycled notes are the only normal order-changing events.
+					// Keep the old 1/4/8-frame batching, but do not count idle frames.
+					noteSortFrame++;
+					if (noteSortFrame >= sortInterval)
+					{
+						if (noteLength > 0) bucketSortNotes(notes, sortOrder);
+						if (sustainLength > 0) bucketSortNotes(sustainNotes, sortOrder);
+						noteSortDirty = false;
+						noteSortFrame = 0;
+					}
+				}
+			}
 								final profT4:Float = profileNotes ? haxe.Timer.stamp() : 0;
 				if (profileNotes)
 				{
@@ -6646,18 +6637,11 @@ class PlayState extends MusicBeatState
 			}
 			// Hidden note sprites still need hit timing and expiration, but their
 			// receptor lookup, position updates and sustain clipping are pure visual work.
-			if (ClientPrefs.showNotes)
-			{
-				final strumMembers:Array<StrumNote> = daNote.mustPress ? playerStrumMembers : opponentStrumMembers;
-				final strum:StrumNote = strumMembers[daNote.noteData];
-				daNote.followStrum(strum, songSpeed);
-				if (daNote.isSustainNote)
-				{
-					// Always clip completed/active sustain bodies at the receptor.
-					// clipToStrumNote keeps unhit, hittable player sustains untouched.
-					if (strum != null) daNote.clipToStrumNote(strum);
-				}
-			}
+			final strumMembers:Array<StrumNote> = daNote.mustPress ? playerStrumMembers : opponentStrumMembers;
+			final strum:StrumNote = strumMembers[daNote.noteData];
+			daNote.followStrum(strum, songSpeed);
+			if (daNote.isSustainNote && strum != null)
+				daNote.clipToStrumNote(strum);
 
 			if (Conductor.songPosition > noteKillOffset + daNote.strumTime)
 			{
