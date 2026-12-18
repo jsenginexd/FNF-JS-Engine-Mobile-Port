@@ -6577,8 +6577,7 @@ class PlayState extends MusicBeatState
 			final overdueBacklog:Bool = targetNote != null && !targetNote.wasHit &&
 				targetNote.strumTime <= Conductor.songPosition - ClientPrefs.noteOffset;
 
-			if (!overdueBacklog && targetNote != null &&
-				(ClientPrefs.showNotes || !ClientPrefs.showNotes && !cpuControlled))
+			if (!overdueBacklog && targetNote != null)
 			{
 				// limitNC is maintained as notes are spawned and destroyed. Avoid
 				// countLiving() here: it scans every active note on every spawn-window frame.
@@ -6635,8 +6634,6 @@ class PlayState extends MusicBeatState
 				amountOfRenderedNotes += daNote.noteDensity;
 				if (maxRenderedNotes < amountOfRenderedNotes) maxRenderedNotes = amountOfRenderedNotes;
 			}
-			// Hidden note sprites still need hit timing and expiration, but their
-			// receptor lookup, position updates and sustain clipping are pure visual work.
 			final strumMembers:Array<StrumNote> = daNote.mustPress ? playerStrumMembers : opponentStrumMembers;
 			final strum:StrumNote = strumMembers[daNote.noteData];
 			daNote.followStrum(strum, songSpeed);
