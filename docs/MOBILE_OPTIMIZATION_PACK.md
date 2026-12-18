@@ -237,3 +237,10 @@ The Optimization menu exposes nine active switches for note hot paths:
 - **Batched Botplay Skips**: uses the callback-safe batch path only for supported ordinary overdue notes; special-note and Lua paths keep their compatibility behavior.
 
 These nine switches default to enabled on mobile. The experimental indexed render-loop setting is intentionally disabled: note groups keep Flixel's native draw path until the custom path passes device-side visibility and camera-routing tests. The regular note atlas remains full resolution (NOTE_TEXTURE_QUALITY = 1.0), and Smooth Note Textures remains enabled by default for regular, non-pixel-art notes and receptors. These controls do not remove chart notes, sustain pieces, or animation frames.
+
+
+## Threadripper-inspired mobile adaptation (implemented, Android build pending)
+
+39. **Binary-search seek cursors**: `PlayState.loopCallback` now positions the unspawned-note and event cursors with upper-bound binary searches. The search returns the first entry whose timestamp is strictly greater than the seek target, preserving the old `<= startingPoint` behavior for every note/event at the exact seek time. This changes cursor positioning from O(n) scans to O(log n) without changing note data, chart ordering, hit logic, rendering, or Lua callbacks.
+
+The reference's block-index search is adapted as a small, platform-neutral Haxe change. It does not import Threadripper's native C++/raylib renderer or thread model. Android validation should cover seeks at 0 ms, before the first note, exactly on a timestamp shared by multiple notes/events, between entries, and after the final entry; then verify normal playback and loop/restart behavior. No FPS or load-time gain is claimed from this seek-only change.
