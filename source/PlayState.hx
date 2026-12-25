@@ -3736,6 +3736,8 @@ class PlayState extends MusicBeatState
 				// Song position is stable for this frame in native gameplay. Snapshot it once
 				// instead of resolving the static Conductor field for every rendered note.
 				final frameSongPosition:Float = Conductor.songPosition;
+				final frameDownScroll:Bool = ClientPrefs.downScroll;
+				final frameCacheNoteDistance:Bool = ClientPrefs.cacheNoteDistance;
 
 				// Mobile uses only currently spawned notes. Desktop and Lua/modchart
 				// builds retain the full group path for complete compatibility.
@@ -3754,7 +3756,7 @@ class PlayState extends MusicBeatState
 				{
 					final chartNote:Note = noteMembers[noteIndex];
 					if (chartNote != null && chartNote.exists)
-						updateNote(chartNote, playerStrumMembers, opponentStrumMembers, frameSongPosition);
+						updateNote(chartNote, playerStrumMembers, opponentStrumMembers, frameSongPosition, frameDownScroll, frameCacheNoteDistance);
 					noteIndex++;
 				}
 				final profT2:Float = profileNotes ? haxe.Timer.stamp() : 0;
@@ -3774,7 +3776,7 @@ class PlayState extends MusicBeatState
 				{
 					final sustainNote:Note = sustainMembers[noteIndex];
 					if (sustainNote != null && sustainNote.exists)
-						updateNote(sustainNote, playerStrumMembers, opponentStrumMembers, frameSongPosition);
+						updateNote(sustainNote, playerStrumMembers, opponentStrumMembers, frameSongPosition, frameDownScroll, frameCacheNoteDistance);
 					noteIndex++;
 				}
 				final profT3:Float = profileNotes ? haxe.Timer.stamp() : 0;
@@ -6620,7 +6622,7 @@ class PlayState extends MusicBeatState
 	}
 	#end
 
-	function updateNote(daNote:Note, playerStrumMembers:Array<StrumNote>, opponentStrumMembers:Array<StrumNote>, frameSongPosition:Float):Void
+	function updateNote(daNote:Note, playerStrumMembers:Array<StrumNote>, opponentStrumMembers:Array<StrumNote>, frameSongPosition:Float, frameDownScroll:Bool, frameCacheNoteDistance:Bool):Void
 	{
 			//first, process whether or not the note should be hit. this prevents pointless strum following
 			if (!daNote.mustPress && !daNote.hitByOpponent && !daNote.ignoreNote && daNote.strumTime <= Conductor.songPosition)
@@ -6643,10 +6645,14 @@ class PlayState extends MusicBeatState
 			// Lua callbacks may seek or otherwise mutate song position during a frame.
 			// Preserve live reads for scripted charts; use the frame snapshot otherwise.
 			final noteSongPosition:Float = luaArray.length > 0 ? Conductor.songPosition : frameSongPosition;
+			final noteDownScroll:Bool = luaArray.length > 0 ? ClientPrefs.downScroll : frameDownScroll;
+			final cacheNoteDistance:Bool = luaArray.length > 0 ? ClientPrefs.cacheNoteDistance : frameCacheNoteDistance;
 			#else
 			final noteSongPosition:Float = frameSongPosition;
+			final noteDownScroll:Bool = frameDownScroll;
+			final cacheNoteDistance:Bool = frameCacheNoteDistance;
 			#end
-			daNote.followStrumAt(strum, songSpeed, noteSongPosition);
+			daNote.followStrumAt(strum, songSpeed, noteSongPosition, noteDownScroll, cacheNoteDistance);
 			if (daNote.isSustainNote && strum != null)
 				daNote.clipToStrumNote(strum);
 
