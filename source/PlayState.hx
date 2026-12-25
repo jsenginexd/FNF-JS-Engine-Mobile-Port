@@ -3824,7 +3824,6 @@ class PlayState extends MusicBeatState
 						noteSortFrame = 0;
 					}
 				}
-			}
 				final profT4:Float = profileNotes ? haxe.Timer.stamp() : 0;
 				if (profileNotes)
 				{
