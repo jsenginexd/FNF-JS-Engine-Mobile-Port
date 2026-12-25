@@ -217,9 +217,9 @@ class Note extends FlxSprite
 	private var clipCacheWidth:Float = 0;
 	private var clipCacheHeight:Float = 0;
 
-	private inline function getCachedNoteDistance(songPosition:Float, songSpeed:Float, downScroll:Bool):Float
+	private inline function getCachedNoteDistance(songPosition:Float, songSpeed:Float, downScroll:Bool, cacheDistance:Bool):Float
 	{
-		if (!ClientPrefs.cacheNoteDistance)
+		if (!cacheDistance)
 		{
 			final uncached:Float = 0.45 * (songPosition - strumTime) * songSpeed * multSpeed;
 			return downScroll ? uncached : -uncached;
@@ -596,12 +596,12 @@ class Note extends FlxSprite
 
 	inline public function followStrum(strum:StrumNote, songSpeed:Float = 1):Void
 	{
-		followStrumAt(strum, songSpeed, Conductor.songPosition);
+		followStrumAt(strum, songSpeed, Conductor.songPosition, ClientPrefs.downScroll, ClientPrefs.cacheNoteDistance);
 	}
 
-	// Hot-path variant for PlayState: callers that already captured the frame
-	// timestamp avoid one static Conductor lookup for every active note.
-	inline public function followStrumAt(strum:StrumNote, songSpeed:Float, songPosition:Float):Void
+	// Hot-path variant for PlayState: callers that already captured frame state
+	// avoid repeated global preference reads for every active note.
+	inline public function followStrumAt(strum:StrumNote, songSpeed:Float, songPosition:Float, downScroll:Bool, cacheDistance:Bool):Void
 	{
 		if (isSustainNote)
 		{
@@ -654,7 +654,7 @@ class Note extends FlxSprite
 			if (!copyScaleX) updateHitboxIfNeeded();
 		}
 
-		distance = getCachedNoteDistance(songPosition, songSpeed, ClientPrefs.downScroll);
+		distance = getCachedNoteDistance(songPosition, songSpeed, downScroll, cacheDistance);
 
 		if (copyAngle)
 		{
