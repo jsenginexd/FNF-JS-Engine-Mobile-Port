@@ -1,0 +1,122 @@
+{
+	"geode": "6.1.0",
+	"gd": {
+		"android": "2.2091"
+	},
+	"id": "micro.spam-assist",
+	"name": "Spam Assist",
+	"version": "v1.1.0",
+	"developer": "micro",
+	"description": "Si haces spam rapido, mantiene un ritmo parejo.",
+	"settings": {
+		"enabled": {
+			"type": "bool",
+			"name": "Activado",
+			"default": true
+		},
+		"indicator": {
+			"type": "bool",
+			"name": "Mostrar aviso SPAM",
+			"default": true
+		},
+		"trigger-cps": {
+			"type": "int",
+			"name": "CPS para activarse",
+			"default": 8,
+			"min": 3,
+			"max": 20
+		},
+		"quick-start": {
+			"type": "bool",
+			"name": "Activar al 2do toque",
+			"default": false
+		},
+		"match-speed": {
+			"type": "bool",
+			"name": "Usar tu velocidad",
+			"default": false
+		},
+		"hold-percent": {
+			"type": "int",
+			"name": "% de tiempo presionado",
+			"default": 50,
+			"min": 10,
+			"max": 90
+		},
+		"cps-ship": {
+			"type": "int",
+			"name": "CPS ship",
+			"default": 20,
+			"min": 2,
+			"max": 30
+		},
+		"cps-wave": {
+			"type": "int",
+			"name": "CPS wave",
+			"default": 15,
+			"min": 2,
+			"max": 30
+		},
+		"cps-ufo": {
+			"type": "int",
+			"name": "CPS ufo",
+			"default": 12,
+			"min": 2,
+			"max": 30
+		},
+		"cps-swing": {
+			"type": "int",
+			"name": "CPS swing",
+			"default": 12,
+			"min": 2,
+			"max": 30
+		},
+		"cps-other": {
+			"type": "int",
+			"name": "CPS otros modos",
+			"default": 10,
+			"min": 2,
+			"max": 30
+		},
+		"mode-ship": {
+			"type": "bool",
+			"name": "Ayudar en Ship",
+			"default": true
+		},
+		"mode-wave": {
+			"type": "bool",
+			"name": "Ayudar en Wave",
+			"default": true
+		},
+		"mode-ufo": {
+			"type": "bool",
+			"name": "Ayudar en UFO",
+			"default": true
+		},
+		"mode-swing": {
+			"type": "bool",
+			"name": "Ayudar en Swing",
+			"default": true
+		},
+		"mode-cube": {
+			"type": "bool",
+			"name": "Ayudar en Cube",
+			"default": false
+		},
+		"mode-ball": {
+			"type": "bool",
+			"name": "Ayudar en Ball",
+			"default": false
+		},
+		"mode-robot": {
+			"type": "bool",
+			"name": "Ayudar en Robot",
+			"default": false
+		},
+		"mode-spider": {
+			"type": "bool",
+			"name": "Ayudar en Spider",
+			"default": false
+		}
+	}
+}
