@@ -42,6 +42,9 @@ namespace {
         bool output = false;      // boton que ve el juego
     };
 
+    // margen para que el redondeo del reloj no haga perder un paso de fisica
+    constexpr double SLACK = 0.001;
+
     Config g_config;
     Side g_sides[2];
 
@@ -108,7 +111,7 @@ namespace {
         if (mode == Swing) {
             // cada toque invierte la gravedad
             bool wantFlipped = error > 0;
-            return !s.output && flipped != wantFlipped && time >= s.nextToggle;
+            return !s.output && flipped != wantFlipped && time + SLACK >= s.nextToggle;
         }
 
         bool away = flipped ? error < 0 : error > 0;  // ir contra la gravedad
@@ -185,6 +188,17 @@ class $modify(SpamLayer, GJBaseGameLayer) {
             label = text;
         }
         label->setVisible(show);
+        if (!show) return;
+        // modo y distancia a la altura que intenta mantener
+        int i = g_sides[0].active ? 0 : 1;
+        auto player = i == 0 ? m_player1 : m_player2;
+        if (!player) return;
+        auto text = std::string("SPAM ") + g_names[modeOf(player)];
+        if (g_config.straight) {
+            int off = static_cast<int>(std::lround(player->getPositionY() - g_sides[i].startY));
+            text += (off > 0 ? " +" : " ") + std::to_string(off);
+        }
+        static_cast<CCLabelBMFont*>(label)->setString(text.c_str());
     }
 
     void update(float dt) {
@@ -246,19 +260,19 @@ class $modify(SpamLayer, GJBaseGameLayer) {
                 bool wanted = wantPress(player, mode, s, time);
                 if (mode == Ufo || mode == Swing) {
                     // toques cortos: se suelta enseguida
-                    if (s.output) press = time < s.nextToggle - period * 0.5;
-                    else press = wanted && time >= s.nextToggle;
+                    if (s.output) press = time + SLACK < s.nextToggle - period * 0.5;
+                    else press = wanted && time + SLACK >= s.nextToggle;
                     if (press && !s.output) {
                         s.nextToggle = time + period;
                         double rise = (s.peakY - s.clickY) * sign;
                         if (rise > 0.0 && rise < 120.0) s.bounce = rise;
                         s.clickY = s.peakY = y;
                     }
-                } else if (time >= s.nextToggle && wanted != s.output) {
+                } else if (time + SLACK >= s.nextToggle && wanted != s.output) {
                     press = wanted;
                     s.nextToggle = time + period * 0.5;  // limite de CPS
                 }
-            } else if (time >= s.nextToggle) {
+            } else if (time + SLACK >= s.nextToggle) {
                 press = !s.output;
                 double phase = period * (press ? g_config.hold : 1.0 - g_config.hold);
                 s.nextToggle += phase;
