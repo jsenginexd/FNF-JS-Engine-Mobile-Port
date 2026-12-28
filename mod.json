@@ -5,13 +5,19 @@
 	},
 	"id": "micro.spam-assist",
 	"name": "Spam Assist",
-	"version": "v1.2.0",
+	"version": "v1.3.0",
 	"developer": "micro",
 	"description": "Si haces spam rapido, mantiene un ritmo parejo.",
 	"settings": {
 		"enabled": {
 			"type": "bool",
 			"name": "Activado",
+			"default": true
+		},
+		"go-straight": {
+			"type": "bool",
+			"name": "Mantener altura",
+			"description": "Ship, wave, ufo y swing se quedan a la altura donde empezaste.",
 			"default": true
 		},
 		"indicator": {
@@ -31,6 +37,41 @@
 			"name": "Activar al 2do toque",
 			"default": false
 		},
+		"max-ship": {
+			"type": "int",
+			"name": "CPS maximo ship",
+			"default": 40,
+			"min": 2,
+			"max": 60
+		},
+		"max-wave": {
+			"type": "int",
+			"name": "CPS maximo wave",
+			"default": 60,
+			"min": 2,
+			"max": 60
+		},
+		"max-ufo": {
+			"type": "int",
+			"name": "CPS maximo ufo",
+			"default": 15,
+			"min": 2,
+			"max": 60
+		},
+		"max-swing": {
+			"type": "int",
+			"name": "CPS maximo swing",
+			"default": 15,
+			"min": 2,
+			"max": 60
+		},
+		"max-other": {
+			"type": "int",
+			"name": "CPS otros modos",
+			"default": 10,
+			"min": 2,
+			"max": 60
+		},
 		"match-speed": {
 			"type": "bool",
 			"name": "Usar tu velocidad",
@@ -38,45 +79,10 @@
 		},
 		"hold-percent": {
 			"type": "int",
-			"name": "% de tiempo presionado",
+			"name": "% presionado (sin mantener altura)",
 			"default": 50,
 			"min": 10,
 			"max": 90
-		},
-		"cps-ship": {
-			"type": "int",
-			"name": "CPS ship",
-			"default": 20,
-			"min": 2,
-			"max": 30
-		},
-		"cps-wave": {
-			"type": "int",
-			"name": "CPS wave",
-			"default": 15,
-			"min": 2,
-			"max": 30
-		},
-		"cps-ufo": {
-			"type": "int",
-			"name": "CPS ufo",
-			"default": 12,
-			"min": 2,
-			"max": 30
-		},
-		"cps-swing": {
-			"type": "int",
-			"name": "CPS swing",
-			"default": 12,
-			"min": 2,
-			"max": 30
-		},
-		"cps-other": {
-			"type": "int",
-			"name": "CPS otros modos",
-			"default": 10,
-			"min": 2,
-			"max": 30
 		},
 		"mode-ship": {
 			"type": "bool",

@@ -5,92 +5,148 @@
 #include <Geode/ui/GeodeUI.hpp>
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <string>
 
 using namespace geode::prelude;
 
 namespace {
-    struct Side {
-        double lastPress = -10.0;
-        double interval = 0.1;   // separacion entre tus ultimos toques
-        double nextToggle = 0.0; // en tiempo del nivel
-        int fast = 0;            // toques rapidos seguidos
-        bool held = false;       // tu dedo
-        bool active = false;
-        bool output = false;     // boton que ve el juego mientras esta activo
+    enum GameMode { Cube, Ship, Ball, Ufo, Wave, Robot, Spider, Swing, ModeCount };
+    char const* const g_names[ModeCount] = {
+        "cube", "ship", "ball", "ufo", "wave", "robot", "spider", "swing"
     };
 
+    // ajustes leidos una vez por frame, no en cada paso de fisica
+    struct Config {
+        bool enabled = true, indicator = true, straight = true;
+        bool quickStart = false, matchSpeed = false;
+        double triggerCps = 8, hold = 0.5, cpsOther = 10;
+        double cps[ModeCount] = {};
+        bool help[ModeCount] = {};
+    };
+
+    struct Side {
+        double lastPress = -10.0;
+        double interval = 0.1;    // separacion entre tus ultimos toques
+        double nextToggle = 0.0;  // en tiempo del nivel
+        double startY = 0.0;      // altura a mantener
+        double lastY = 0.0, lastTime = 0.0, speed = 0.0;
+        int fast = 0;
+        bool held = false;        // tu dedo
+        bool active = false;
+        bool output = false;      // boton que ve el juego
+    };
+
+    Config g_config;
     Side g_sides[2];
+
+    void loadConfig() {
+        auto mod = Mod::get();
+        auto flag = [&](std::string const& k) { return mod->getSettingValue<bool>(k); };
+        auto num = [&](std::string const& k) {
+            return static_cast<double>(mod->getSettingValue<int64_t>(k));
+        };
+        g_config.enabled = flag("enabled");
+        g_config.indicator = flag("indicator");
+        g_config.straight = flag("go-straight");
+        g_config.quickStart = flag("quick-start");
+        g_config.matchSpeed = flag("match-speed");
+        g_config.triggerCps = num("trigger-cps");
+        g_config.hold = num("hold-percent") / 100.0;
+        g_config.cpsOther = num("max-other");
+        for (int m = 0; m < ModeCount; m++) {
+            bool flying = m == Ship || m == Wave || m == Ufo || m == Swing;
+            g_config.cps[m] = flying ? num(std::string("max-") + g_names[m]) : g_config.cpsOther;
+            g_config.help[m] = flag(std::string("mode-") + g_names[m]);
+        }
+    }
 
     double now() {
         using namespace std::chrono;
         return duration<double>(steady_clock::now().time_since_epoch()).count();
     }
 
-    bool flag(char const* key) {
-        return Mod::get()->getSettingValue<bool>(key);
-    }
-
-    int64_t number(char const* key) {
-        return Mod::get()->getSettingValue<int64_t>(key);
-    }
-
-    char const* modeOf(PlayerObject* p) {
-        if (p->m_isShip) return "ship";
-        if (p->m_isDart) return "wave";
-        if (p->m_isBird) return "ufo";
-        if (p->m_isSwing) return "swing";
-        if (p->m_isBall) return "ball";
-        if (p->m_isRobot) return "robot";
-        if (p->m_isSpider) return "spider";
-        return "cube";
+    GameMode modeOf(PlayerObject* p) {
+        if (p->m_isShip) return Ship;
+        if (p->m_isDart) return Wave;
+        if (p->m_isBird) return Ufo;
+        if (p->m_isSwing) return Swing;
+        if (p->m_isBall) return Ball;
+        if (p->m_isRobot) return Robot;
+        if (p->m_isSpider) return Spider;
+        return Cube;
     }
 
     bool allowed(PlayerObject* p) {
-        if (!p) return false;
-        return Mod::get()->getSettingValue<bool>(std::string("mode-") + modeOf(p));
+        return p && g_config.enabled && g_config.help[modeOf(p)];
     }
 
-    double targetCps(PlayerObject* p, Side const& s) {
-        if (flag("match-speed")) return std::clamp(1.0 / std::max(s.interval, 0.001), 2.0, 30.0);
-        std::string mode = modeOf(p);
-        if (mode == "ship" || mode == "wave" || mode == "ufo" || mode == "swing") {
-            return Mod::get()->getSettingValue<int64_t>("cps-" + mode);
+    double targetCps(GameMode mode, Side const& s) {
+        if (g_config.matchSpeed) {
+            return std::clamp(1.0 / std::max(s.interval, 0.001), 2.0, 60.0);
         }
-        return number("cps-other");
+        return std::max(g_config.cps[mode], 1.0);
+    }
+
+    // decide si el boton debe estar presionado para mantener la altura
+    bool wantPress(PlayerObject* p, GameMode mode, Side& s, double time) {
+        double y = p->getPositionY();
+        // portal de teletransporte: la altura nueva pasa a ser la meta
+        if (std::abs(y - s.startY) > 150.0) s.startY = y;
+
+        bool flipped = p->m_isUpsideDown;
+        // cuanto se adelanta a la inercia de cada modo (segundos)
+        double ahead = mode == Ship ? 0.12 : mode == Swing ? 0.15 : mode == Ufo ? 0.08 : 0.0;
+        double error = s.startY - (y + s.speed * ahead);  // positivo: hay que subir
+
+        if (mode == Swing) {
+            // cada toque invierte la gravedad
+            bool wantFlipped = error > 0;
+            return !s.output && flipped != wantFlipped && time >= s.nextToggle;
+        }
+
+        bool away = flipped ? error < 0 : error > 0;  // ir contra la gravedad
+        if (mode == Ufo) {
+            bool falling = flipped ? s.speed >= 0 : s.speed <= 0;
+            return !s.output && away && falling;
+        }
+        return away;  // ship y wave
     }
 }
 
 class $modify(SpamLayer, GJBaseGameLayer) {
     void handleButton(bool down, int button, bool isPlayer1) {
         // 1 = saltar. Izquierda y derecha no se tocan.
-        if (button != 1 || !Mod::get()->getSettingValue<bool>("enabled")) {
+        if (button != 1) {
             GJBaseGameLayer::handleButton(down, button, isPlayer1);
             return;
         }
 
-        auto& s = g_sides[isPlayer1 ? 0 : 1];
+        int index = isPlayer1 ? 0 : 1;
+        auto& s = g_sides[index];
+        auto player = isPlayer1 ? m_player1 : m_player2;
         s.held = down;
 
-        if (down) {
+        if (down && g_config.enabled) {
             double t = now();
             double gap = t - s.lastPress;
             s.lastPress = t;
-            double limit = 1.0 / Mod::get()->getSettingValue<int64_t>("trigger-cps");
-            if (gap <= limit) {
+            if (gap <= 1.0 / g_config.triggerCps) {
                 s.fast++;
                 s.interval = gap;
             } else {
                 s.fast = 0;
+                if (player) s.startY = player->getPositionY();
             }
 
-            // se activa al tercer toque rapido (o al segundo con quick-start)
-            auto player = isPlayer1 ? m_player1 : m_player2;
-            if (!s.active && s.fast >= (flag("quick-start") ? 1 : 2) && allowed(player)) {
+            if (!s.active && s.fast >= (g_config.quickStart ? 1 : 2) && allowed(player)) {
+                double time = m_gameState.m_levelTime;
                 s.active = true;
                 s.output = true;
-                s.nextToggle = m_gameState.m_levelTime
-                    + number("hold-percent") / 100.0 / targetCps(player, s);
+                s.speed = 0.0;
+                s.lastY = player->getPositionY();
+                s.lastTime = time;
+                s.nextToggle = time + 0.5 / targetCps(modeOf(player), s);
                 GJBaseGameLayer::handleButton(true, button, isPlayer1);
                 return;
             }
@@ -102,7 +158,7 @@ class $modify(SpamLayer, GJBaseGameLayer) {
 
     void updateIndicator() {
         auto label = this->getChildByID("indicator"_spr);
-        bool show = flag("indicator") && (g_sides[0].active || g_sides[1].active);
+        bool show = g_config.indicator && (g_sides[0].active || g_sides[1].active);
         if (!label) {
             if (!show) return;
             auto text = CCLabelBMFont::create("SPAM", "bigFont.fnt");
@@ -118,6 +174,7 @@ class $modify(SpamLayer, GJBaseGameLayer) {
     }
 
     void update(float dt) {
+        loadConfig();
         GJBaseGameLayer::update(dt);
         updateIndicator();
     }
@@ -130,26 +187,50 @@ class $modify(SpamLayer, GJBaseGameLayer) {
 
             bool isPlayer1 = i == 0;
             auto player = isPlayer1 ? m_player1 : m_player2;
-            double idle = now() - s.lastPress;
             double release = std::max(0.15, s.interval * 1.5);
 
             // dejaste de tocar, mantuviste presionado o cambio el modo
-            if (idle > release || !allowed(player) || !Mod::get()->getSettingValue<bool>("enabled")) {
+            if (now() - s.lastPress > release || !allowed(player)) {
                 s.active = false;
                 s.fast = 0;
                 if (s.output != s.held) GJBaseGameLayer::handleButton(s.held, 1, isPlayer1);
                 continue;
             }
 
-            double period = 1.0 / targetCps(player, s);
-            double hold = number("hold-percent") / 100.0;
+            auto mode = modeOf(player);
             double time = m_gameState.m_levelTime;
-            if (time >= s.nextToggle) {
-                s.output = !s.output;
-                double phase = period * (s.output ? hold : 1.0 - hold);
+            double y = player->getPositionY();
+            if (time > s.lastTime) {
+                s.speed = (y - s.lastY) / (time - s.lastTime);
+                s.lastY = y;
+                s.lastTime = time;
+            }
+
+            double period = 1.0 / targetCps(mode, s);
+            bool flying = mode == Ship || mode == Wave || mode == Ufo || mode == Swing;
+            bool press = s.output;
+
+            if (g_config.straight && flying) {
+                bool wanted = wantPress(player, mode, s, time);
+                if (mode == Ufo || mode == Swing) {
+                    // toques cortos: se suelta enseguida
+                    if (s.output) press = time < s.nextToggle - period * 0.5;
+                    else press = wanted && time >= s.nextToggle;
+                    if (press && !s.output) s.nextToggle = time + period;
+                } else if (time >= s.nextToggle && wanted != s.output) {
+                    press = wanted;
+                    s.nextToggle = time + period * 0.5;  // limite de CPS
+                }
+            } else if (time >= s.nextToggle) {
+                press = !s.output;
+                double phase = period * (press ? g_config.hold : 1.0 - g_config.hold);
                 s.nextToggle += phase;
                 if (s.nextToggle < time) s.nextToggle = time + phase;
-                GJBaseGameLayer::handleButton(s.output, 1, isPlayer1);
+            }
+
+            if (press != s.output) {
+                s.output = press;
+                GJBaseGameLayer::handleButton(press, 1, isPlayer1);
             }
         }
         GJBaseGameLayer::processCommands(dt, isHalfTick, isLastTick);
@@ -158,6 +239,7 @@ class $modify(SpamLayer, GJBaseGameLayer) {
 
 class $modify(SpamPlayLayer, PlayLayer) {
     void resetLevel() {
+        loadConfig();
         g_sides[0] = Side{};
         g_sides[1] = Side{};
         PlayLayer::resetLevel();
