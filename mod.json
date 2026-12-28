@@ -5,7 +5,7 @@
 	},
 	"id": "micro.spam-assist",
 	"name": "Spam Assist",
-	"version": "v1.3.0",
+	"version": "v1.4.0",
 	"developer": "micro",
 	"description": "Si haces spam rapido, mantiene un ritmo parejo.",
 	"settings": {
@@ -37,33 +37,33 @@
 			"name": "Activar al 2do toque",
 			"default": false
 		},
-		"max-ship": {
+		"limit-ship": {
 			"type": "int",
 			"name": "CPS maximo ship",
-			"default": 40,
-			"min": 2,
-			"max": 60
-		},
-		"max-wave": {
-			"type": "int",
-			"name": "CPS maximo wave",
 			"default": 60,
 			"min": 2,
-			"max": 60
+			"max": 120
 		},
-		"max-ufo": {
+		"limit-wave": {
+			"type": "int",
+			"name": "CPS maximo wave",
+			"default": 120,
+			"min": 2,
+			"max": 120
+		},
+		"limit-ufo": {
 			"type": "int",
 			"name": "CPS maximo ufo",
-			"default": 15,
+			"default": 20,
 			"min": 2,
-			"max": 60
+			"max": 120
 		},
-		"max-swing": {
+		"limit-swing": {
 			"type": "int",
 			"name": "CPS maximo swing",
-			"default": 15,
+			"default": 20,
 			"min": 2,
-			"max": 60
+			"max": 120
 		},
 		"max-other": {
 			"type": "int",

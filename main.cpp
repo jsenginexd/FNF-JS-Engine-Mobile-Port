@@ -31,6 +31,11 @@ namespace {
         double nextToggle = 0.0;  // en tiempo del nivel
         double startY = 0.0;      // altura a mantener
         double lastY = 0.0, lastTime = 0.0, speed = 0.0;
+        double accel = 1200.0;    // inercia medida del modo
+        double bounce = 0.0;      // cuanto sube cada toque del ufo
+        double clickY = 0.0, peakY = 0.0;
+        int samples = 0;
+        GameMode mode = Cube;
         int fast = 0;
         bool held = false;        // tu dedo
         bool active = false;
@@ -56,7 +61,7 @@ namespace {
         g_config.cpsOther = num("max-other");
         for (int m = 0; m < ModeCount; m++) {
             bool flying = m == Ship || m == Wave || m == Ufo || m == Swing;
-            g_config.cps[m] = flying ? num(std::string("max-") + g_names[m]) : g_config.cpsOther;
+            g_config.cps[m] = flying ? num(std::string("limit-") + g_names[m]) : g_config.cpsOther;
             g_config.help[m] = flag(std::string("mode-") + g_names[m]);
         }
     }
@@ -95,9 +100,10 @@ namespace {
         if (std::abs(y - s.startY) > 150.0) s.startY = y;
 
         bool flipped = p->m_isUpsideDown;
-        // cuanto se adelanta a la inercia de cada modo (segundos)
-        double ahead = mode == Ship ? 0.12 : mode == Swing ? 0.15 : mode == Ufo ? 0.08 : 0.0;
-        double error = s.startY - (y + s.speed * ahead);  // positivo: hay que subir
+        // donde quedaria si frena ahora: inercia real + un paso de margen
+        double stop = s.speed * std::abs(s.speed) / (2.0 * s.accel) + s.speed * 0.01;
+        double ahead = mode == Ship || mode == Swing ? stop : s.speed / 240.0;
+        double error = s.startY - (y + ahead);  // positivo: hay que subir
 
         if (mode == Swing) {
             // cada toque invierte la gravedad
@@ -107,8 +113,11 @@ namespace {
 
         bool away = flipped ? error < 0 : error > 0;  // ir contra la gravedad
         if (mode == Ufo) {
-            bool falling = flipped ? s.speed >= 0 : s.speed <= 0;
-            return !s.output && away && falling;
+            // toca medio rebote debajo de la meta para quedar centrado
+            double sign = flipped ? -1.0 : 1.0;
+            bool falling = s.speed * sign <= 0;
+            double threshold = s.startY - sign * s.bounce * 0.5;
+            return !s.output && falling && (y + s.speed / 240.0 - threshold) * sign <= 0;
         }
         return away;  // ship y wave
     }
@@ -144,6 +153,11 @@ class $modify(SpamLayer, GJBaseGameLayer) {
                 s.active = true;
                 s.output = true;
                 s.speed = 0.0;
+                s.samples = 0;
+                s.accel = 1200.0;
+                s.bounce = 0.0;
+                s.mode = modeOf(player);
+                s.clickY = s.peakY = player->getPositionY();
                 s.lastY = player->getPositionY();
                 s.lastTime = time;
                 s.nextToggle = time + 0.5 / targetCps(modeOf(player), s);
@@ -200,11 +214,29 @@ class $modify(SpamLayer, GJBaseGameLayer) {
             auto mode = modeOf(player);
             double time = m_gameState.m_levelTime;
             double y = player->getPositionY();
+            // cambio de modo: la inercia anterior ya no sirve
+            if (mode != s.mode) {
+                s.mode = mode;
+                s.accel = 1200.0;
+                s.bounce = 0.0;
+                s.samples = 0;
+                s.clickY = s.peakY = y;
+            }
             if (time > s.lastTime) {
-                s.speed = (y - s.lastY) / (time - s.lastTime);
+                double step = time - s.lastTime;
+                double speed = (y - s.lastY) / step;
+                double accel = std::abs(speed - s.speed) / step;
+                // se ignoran saltos raros (portales, orbes, choques)
+                if (s.samples > 1 && accel > 100.0 && accel < 8000.0) {
+                    s.accel += 0.1 * (accel - s.accel);
+                }
+                s.samples++;
+                s.speed = speed;
                 s.lastY = y;
                 s.lastTime = time;
             }
+            double sign = player->m_isUpsideDown ? -1.0 : 1.0;
+            if ((y - s.peakY) * sign > 0) s.peakY = y;
 
             double period = 1.0 / targetCps(mode, s);
             bool flying = mode == Ship || mode == Wave || mode == Ufo || mode == Swing;
@@ -216,7 +248,12 @@ class $modify(SpamLayer, GJBaseGameLayer) {
                     // toques cortos: se suelta enseguida
                     if (s.output) press = time < s.nextToggle - period * 0.5;
                     else press = wanted && time >= s.nextToggle;
-                    if (press && !s.output) s.nextToggle = time + period;
+                    if (press && !s.output) {
+                        s.nextToggle = time + period;
+                        double rise = (s.peakY - s.clickY) * sign;
+                        if (rise > 0.0 && rise < 120.0) s.bounce = rise;
+                        s.clickY = s.peakY = y;
+                    }
                 } else if (time >= s.nextToggle && wanted != s.output) {
                     press = wanted;
                     s.nextToggle = time + period * 0.5;  // limite de CPS
