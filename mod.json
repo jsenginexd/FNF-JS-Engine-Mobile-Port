@@ -5,7 +5,7 @@
 	},
 	"id": "micro.spam-assist",
 	"name": "Spam Assist",
-	"version": "v1.1.0",
+	"version": "v1.2.0",
 	"developer": "micro",
 	"description": "Si haces spam rapido, mantiene un ritmo parejo.",
 	"settings": {

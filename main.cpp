@@ -1,6 +1,8 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
+#include <Geode/modify/PauseLayer.hpp>
+#include <Geode/ui/GeodeUI.hpp>
 #include <algorithm>
 #include <chrono>
 #include <string>
@@ -11,7 +13,7 @@ namespace {
     struct Side {
         double lastPress = -10.0;
         double interval = 0.1;   // separacion entre tus ultimos toques
-        double timer = 0.0;
+        double nextToggle = 0.0; // en tiempo del nivel
         int fast = 0;            // toques rapidos seguidos
         bool held = false;       // tu dedo
         bool active = false;
@@ -87,7 +89,8 @@ class $modify(SpamLayer, GJBaseGameLayer) {
             if (!s.active && s.fast >= (flag("quick-start") ? 1 : 2) && allowed(player)) {
                 s.active = true;
                 s.output = true;
-                s.timer = 0.0;
+                s.nextToggle = m_gameState.m_levelTime
+                    + number("hold-percent") / 100.0 / targetCps(player, s);
                 GJBaseGameLayer::handleButton(true, button, isPlayer1);
                 return;
             }
@@ -115,6 +118,12 @@ class $modify(SpamLayer, GJBaseGameLayer) {
     }
 
     void update(float dt) {
+        GJBaseGameLayer::update(dt);
+        updateIndicator();
+    }
+
+    // corre en cada paso de fisica, no una vez por frame
+    void processCommands(float dt, bool isHalfTick, bool isLastTick) {
         for (int i = 0; i < 2; i++) {
             auto& s = g_sides[i];
             if (!s.active) continue;
@@ -134,16 +143,16 @@ class $modify(SpamLayer, GJBaseGameLayer) {
 
             double period = 1.0 / targetCps(player, s);
             double hold = number("hold-percent") / 100.0;
-            double phase = period * (s.output ? hold : 1.0 - hold);
-            s.timer += dt;
-            if (s.timer >= phase) {
-                s.timer = std::min(s.timer - phase, phase);
+            double time = m_gameState.m_levelTime;
+            if (time >= s.nextToggle) {
                 s.output = !s.output;
+                double phase = period * (s.output ? hold : 1.0 - hold);
+                s.nextToggle += phase;
+                if (s.nextToggle < time) s.nextToggle = time + phase;
                 GJBaseGameLayer::handleButton(s.output, 1, isPlayer1);
             }
         }
-        updateIndicator();
-        GJBaseGameLayer::update(dt);
+        GJBaseGameLayer::processCommands(dt, isHalfTick, isLastTick);
     }
 };
 
@@ -152,5 +161,28 @@ class $modify(SpamPlayLayer, PlayLayer) {
         g_sides[0] = Side{};
         g_sides[1] = Side{};
         PlayLayer::resetLevel();
+    }
+};
+
+class $modify(SpamPauseLayer, PauseLayer) {
+    void customSetup() {
+        PauseLayer::customSetup();
+
+        auto sprite = ButtonSprite::create("Spam");
+        sprite->setScale(0.6f);
+        auto button = CCMenuItemSpriteExtra::create(
+            sprite, this, menu_selector(SpamPauseLayer::onSpamSettings)
+        );
+        button->setID("settings-button"_spr);
+
+        auto menu = CCMenu::create();
+        menu->setID("menu"_spr);
+        menu->setPosition({ 35.f, CCDirector::get()->getWinSize().height / 2 });
+        menu->addChild(button);
+        this->addChild(menu, 10);
+    }
+
+    void onSpamSettings(CCObject*) {
+        openSettingsPopup(Mod::get());
     }
 };
